@@ -1,0 +1,30 @@
+[
+  {
+    "id": "retry-policy",
+    "question": "How many times will Atlas retry a transient job failure and how long does it wait?",
+    "expectedSources": [{ "path": "runner.md", "headingPath": ["Runner configuration", "Retries"] }],
+    "expectedFacts": ["Two retries", "30 seconds before the first retry", "60 seconds before the second retry"]
+  },
+  {
+    "id": "retention-comparison",
+    "question": "How long are build artifacts and job logs kept?",
+    "expectedSources": [
+      { "path": "storage.md", "headingPath": ["Build storage", "Artifact retention"] },
+      { "path": "storage.md", "headingPath": ["Build storage", "Log retention"] }
+    ],
+    "expectedFacts": ["Build artifacts expire after 14 days", "Job logs are retained for 30 days"]
+  },
+  {
+    "id": "key-permissions",
+    "question": "Who can create a workspace API key?",
+    "expectedSources": [{ "path": "security.md", "headingPath": ["Workspace security", "API keys"] }],
+    "expectedFacts": ["Only workspace administrators can create API keys"]
+  },
+  {
+    "id": "unanswerable-region",
+    "question": "In which cloud region does Atlas store artifact backups?",
+    "expectedSources": [],
+    "expectedFacts": [],
+    "unanswerable": true
+  }
+]

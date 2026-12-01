@@ -1,0 +1,10 @@
+node_modules/
+dist/
+showcase/build/
+.env
+.env.*
+!.env.example
+*.tgz
+.mdrag/
+credentials.json
+token.json
