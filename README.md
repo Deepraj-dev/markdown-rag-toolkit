@@ -1,6 +1,6 @@
 # Markdown RAG Toolkit
 
-An MIT-licensed TypeScript toolkit for Node.js 22 and later. The Stage 1 API parses CommonMark into source sections with heading hierarchies and line ranges. Indexing, search, and cited answers are planned for later stages.
+An MIT-licensed TypeScript toolkit for Node.js 22 and later. The toolkit parses and indexes Markdown with source paths, heading hierarchies, and line ranges. Semantic search and cited answers are planned for later stages.
 
 ## Development
 
@@ -10,7 +10,31 @@ npm run build
 npm test
 ```
 
-## TypeScript API
+## Index Markdown
+
+Set `OPENAI_API_KEY` in your environment and run the sample after building the package.
+
+```sh
+node examples/index-docs.mjs
+```
+
+```ts
+import { index } from 'markdown-rag-toolkit';
+
+const summary = await index({
+  docsDir: './examples/docs',
+  indexPath: './.mdrag/index.json',
+  batchSize: 32,
+  maxPassageChars: 4000,
+});
+console.log(summary.passageCount, summary.indexPath);
+```
+
+`index()` scans `.md` and `.markdown` files recursively and skips symbolic links. It splits each file at headings and breaks longer sections into smaller passages. Overlong lines can span multiple passages with the same source line number. The saved JSON contains the passage text, a stable ID, relative path, heading hierarchy, inclusive line range, and embedding. It also records the embedding provider, model, vector dimensions, and chunk size.
+
+The default model is OpenAI’s `text-embedding-3-small`. Pass an AI SDK `embeddingModel` to use a different model. The embedding provider receives the passage text in batches, including any heading lines inside each passage. The index stays on disk and contains the full passage text. A successful rebuild replaces the previous index in one operation.
+
+## Parse Markdown
 
 ```ts
 import { parseMarkdown, type MarkdownSection } from 'markdown-rag-toolkit';
