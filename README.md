@@ -166,6 +166,34 @@ node --env-file=.env examples/calendar-demo.mjs
 
 For a real calendar, follow the [Google OAuth setup guide](examples/google-calendar.md).
 
+## Evaluate retrieval and answers
+
+The [sample question set](examples/questions.json) contains expected source sections and answer facts for three answerable questions, plus one question marked `unanswerable`. Each expected section is identified by the file path relative to the indexed directory and the full heading path. Set both expected lists to empty for unanswerable cases.
+
+Build and index the sample docs, then run an evaluation with the same embedding credentials. A full evaluation also uses your configured generation credentials.
+
+```sh
+node --env-file=.env examples/evaluate-docs.mjs --top-k 5
+node --env-file=.env examples/evaluate-docs.mjs --top-k 5 --retrieval-only
+```
+
+`evaluate(cases, options)` returns per-case results and separate retrieval and answer summaries.
+
+- **Retrieval** reports recall, hit rate, and mean reciprocal rank at `topK`. Multiple passages from one expected section count as a single match. Unanswerable cases have no expected sections, so their retrieval scores are omitted from the averages.
+- **Answers** report fact coverage, pass rate, expected section coverage in citations, and abstention accuracy. The judge classifies each expected fact as present, missing, or contradicted. An answerable case passes when it returns a cited answer with every expected fact present. An unanswerable case passes when the model explicitly abstains. Judge scores are model judgments and can vary across runs.
+
+Pass `retrievalOnly: true` to run only the embedding and ranking checks. In full mode, the judge receives the question, answer, and expected facts. Set `judge` or `judgeModel` to use a separate evaluator. By default, the generation model also grades the answers.
+
+To compare runs, save a baseline and pass it to the next run. Keep the question set, top-k, and judge fixed when isolating a change. The report records model names and the saved index’s chunk size. You can use `--index-path` to compare different indexes.
+
+```sh
+node --env-file=.env examples/evaluate-docs.mjs --judge-model gpt-4.1-mini > baseline.json
+MDRAG_GENERATION_MODEL=gpt-4.1 node --env-file=.env examples/evaluate-docs.mjs \
+  --judge-model gpt-4.1-mini --baseline baseline.json
+```
+
+Use `--questions <file>` to evaluate your own dataset. To try different chunking, build a second index with `mdrag index examples/docs --index-path .mdrag/smaller.json --max-passage-chars 200` and pass that path to the evaluation script.
+
 ## Parse Markdown
 
 ```ts

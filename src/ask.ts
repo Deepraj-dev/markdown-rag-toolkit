@@ -84,14 +84,16 @@ const answerSchema = z.object({
 });
 
 /** Retrieve evidence, generate an answer, and resolve every citation against the sent text. */
-export async function ask(question: string, {
-  generation,
-  generationModel,
-  tools = [],
-  approveToolCall,
-  ...searchOptions
-}: AskOptions = {}): Promise<AskResult> {
-  searchOptions.abortSignal?.throwIfAborted();
+export function ask(question: string, options: AskOptions = {}): Promise<AskResult> {
+  return answerQuestion(question, options, (query) => search(query, options));
+}
+
+export async function answerQuestion(
+  question: string,
+  { generation, generationModel, tools = [], approveToolCall, abortSignal }: AskOptions,
+  retrieve: (question: string) => ReturnType<typeof search>,
+): Promise<AskResult> {
+  abortSignal?.throwIfAborted();
   const selected = selectGeneration(generation, generationModel);
   const unavailable = (tools.length ? checkCapability(selected.identity, 'tool_calling') : undefined)
     ?? checkCapability(selected.identity, 'structured_output');
@@ -99,7 +101,7 @@ export async function ask(question: string, {
 
   const prepared = tools.length ? prepareTools(tools) : undefined;
   const model = await selected.getModel();
-  const matches = await search(question, searchOptions);
+  const matches = await retrieve(question);
   if (isUnsupportedModelCapability(matches)) return matches;
   const passages: AnswerPassage[] = matches.map(({ score: _score, ...passage }, index) => ({ sourceId: `S${index + 1}`, ...passage }));
 
@@ -111,7 +113,7 @@ export async function ask(question: string, {
         prompt: question.trim(),
         tools: prepared.descriptions,
         stopWhen: isStepCount(1),
-        abortSignal: searchOptions.abortSignal,
+        abortSignal,
       });
       const refusedTools = plan.warnings?.some((warning) =>
         warning.type === 'unsupported' && /^(tools?|tool[ _-]?calling|function[ _-]?calling)$/i.test(warning.feature),
@@ -127,7 +129,7 @@ export async function ask(question: string, {
       system: instructions,
       prompt: JSON.stringify({ question: question.trim(), passages }),
       output: Output.object({ schema: answerSchema }),
-      abortSignal: searchOptions.abortSignal,
+      abortSignal,
     });
     return result.output;
   });
@@ -137,7 +139,7 @@ export async function ask(question: string, {
   if (!prepared || !calls.length) return cited;
 
   // Finish all provider requests before performing any user-approved actions.
-  const toolResults = await executeToolCalls(calls, prepared.definitions, approveToolCall, searchOptions.abortSignal);
+  const toolResults = await executeToolCalls(calls, prepared.definitions, approveToolCall, abortSignal);
   const summary = summarizeTools(toolResults);
   if (cited.status === 'answered') {
     return { ...cited, answer: `${cited.answer}\n\n${summary}`, toolResults };

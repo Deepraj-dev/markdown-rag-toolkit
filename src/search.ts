@@ -34,16 +34,28 @@ function unitVector(vector: readonly number[]): number[] {
   return scaled.map((value) => value / magnitude);
 }
 
+function queryValue(query: string): string {
+  const value = query.trim();
+  if (!value) throw new RangeError('Search query must contain text.');
+  return value;
+}
+
 /** Rank passages in an existing index without invoking a generation model. */
-export async function search(query: string, {
+export async function search(query: string, options: SearchOptions = {}): Promise<SearchResult[] | UnsupportedModelCapability> {
+  const value = queryValue(query);
+  const prepared = await prepareSearch(options);
+  if (isUnsupportedModelCapability(prepared)) return prepared;
+  return prepared.retrieve(value);
+}
+
+/** Read one index snapshot for all searches in the same operation. */
+export async function prepareSearch({
   indexPath = DEFAULT_INDEX_PATH,
   embedding: selection,
   embeddingModel,
   topK = 5,
   abortSignal,
-}: SearchOptions = {}): Promise<SearchResult[] | UnsupportedModelCapability> {
-  const value = query.trim();
-  if (!value) throw new RangeError('Search query must contain text.');
+}: SearchOptions = {}) {
   if (!Number.isSafeInteger(topK) || topK < 1) throw new RangeError('topK must be a positive integer.');
 
   abortSignal?.throwIfAborted();
@@ -68,23 +80,31 @@ export async function search(query: string, {
       'Use the original endpoint or run index() to rebuild with the current configuration.',
     );
   }
-  const result = await withModelCapability(selected.identity, 'embeddings', () => embed({ model, value, abortSignal }));
-  if (isUnsupportedModelCapability(result)) return result;
-  const { embedding } = result;
-  if (!isEmbeddingVector(embedding)) {
-    throw new Error('The embedding provider returned an invalid query vector. Expected a finite, nonzero vector.');
-  }
-  if (embedding.length !== expected.dimensions) {
-    throw new Error(
-      `The query vector has ${embedding.length} dimensions, but index "${path}" expects ${expected.dimensions}. ` +
-      'Use the index’s embedding configuration or run index() to rebuild with the current configuration.',
-    );
-  }
+  return {
+    topK,
+    embedding: stored.embedding,
+    chunking: stored.chunking,
+    async retrieve(value: string): Promise<SearchResult[] | UnsupportedModelCapability> {
+      abortSignal?.throwIfAborted();
+      const result = await withModelCapability(selected.identity, 'embeddings', () => embed({ model, value, abortSignal }));
+      if (isUnsupportedModelCapability(result)) return result;
+      const { embedding } = result;
+      if (!isEmbeddingVector(embedding)) {
+        throw new Error('The embedding provider returned an invalid query vector. Expected a finite, nonzero vector.');
+      }
+      if (embedding.length !== expected.dimensions) {
+        throw new Error(
+          `The query vector has ${embedding.length} dimensions, but index "${path}" expects ${expected.dimensions}. ` +
+          'Use the index’s embedding configuration or run index() to rebuild with the current configuration.',
+        );
+      }
 
-  const unitQuery = unitVector(embedding);
-  const results = stored.passages.map(({ embedding: vector, ...passage }) => {
-    const dot = unitVector(vector).reduce((sum, value, i) => sum + value * unitQuery[i], 0);
-    return { ...passage, score: Math.max(-1, Math.min(1, dot)) };
-  });
-  return results.sort((left, right) => right.score - left.score).slice(0, topK);
+      const unitQuery = unitVector(embedding);
+      const results = stored.passages.map(({ embedding: vector, ...passage }) => {
+        const dot = unitVector(vector).reduce((sum, value, i) => sum + value * unitQuery[i], 0);
+        return { ...passage, score: Math.max(-1, Math.min(1, dot)) };
+      });
+      return results.sort((left, right) => right.score - left.score).slice(0, topK);
+    },
+  };
 }

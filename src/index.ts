@@ -11,3 +11,8 @@ export type { ModelCapability, UnsupportedModelCapability } from './capabilities
 export type { ModelProvider, ModelSelection } from './models.js';
 export { defineTool } from './tools.js';
 export type { ToolApproval, ToolDefinition, ToolExecutionContext, ToolProposal, ToolResult } from './tools.js';
+export { evaluate } from './evaluate.js';
+export type {
+  EvaluateOptions, EvaluationAnswer, EvaluationCase, EvaluationCaseReport, EvaluationReport, EvaluationRetrieval,
+  EvaluationSource, FactJudgment,
+} from './evaluate.js';
