@@ -1,13 +1,18 @@
 import { resolve } from 'node:path';
 import { embed } from 'ai';
-import { defaultEmbeddingModel, isEmbeddingVector } from './embeddings.js';
-import type { ProviderEmbeddingModel } from './embeddings.js';
+import { checkCapability, isUnsupportedModelCapability, withModelCapability } from './capabilities.js';
+import type { UnsupportedModelCapability } from './capabilities.js';
+import { isEmbeddingVector } from './embeddings.js';
+import { selectEmbedding } from './models.js';
+import type { ModelSelection, ProviderEmbeddingModel } from './models.js';
 import type { IndexedPassage } from './index-documents.js';
 import { DEFAULT_INDEX_PATH, readIndex } from './index-file.js';
 
 export interface SearchOptions {
   /** Path to a saved index. Defaults to .mdrag/index.json. */
   readonly indexPath?: string;
+  /** Provider selection for embeddings. Defaults to the environment configuration. */
+  readonly embedding?: ModelSelection;
   /** The AI SDK embedding model used to build the index. */
   readonly embeddingModel?: ProviderEmbeddingModel;
   /** Maximum number of results. Defaults to 5. */
@@ -32,25 +37,40 @@ function unitVector(vector: readonly number[]): number[] {
 /** Rank passages in an existing index without invoking a generation model. */
 export async function search(query: string, {
   indexPath = DEFAULT_INDEX_PATH,
-  embeddingModel = defaultEmbeddingModel,
+  embedding: selection,
+  embeddingModel,
   topK = 5,
   abortSignal,
-}: SearchOptions = {}): Promise<SearchResult[]> {
+}: SearchOptions = {}): Promise<SearchResult[] | UnsupportedModelCapability> {
   const value = query.trim();
   if (!value) throw new RangeError('Search query must contain text.');
   if (!Number.isSafeInteger(topK) || topK < 1) throw new RangeError('topK must be a positive integer.');
 
+  abortSignal?.throwIfAborted();
+  const selected = selectEmbedding(selection, embeddingModel);
+  const unsupported = checkCapability(selected.identity, 'embeddings');
+  if (unsupported) return unsupported;
+
   const path = resolve(indexPath);
   const stored = await readIndex(path, abortSignal);
   const expected = stored.embedding;
-  if (expected.provider !== embeddingModel.provider || expected.model !== embeddingModel.modelId) {
+  const model = await selected.getModel();
+  if (expected.provider !== model.provider || expected.model !== model.modelId) {
     throw new Error(
-      `Index "${path}" uses ${expected.provider}/${expected.model}, but search uses ${embeddingModel.provider}/${embeddingModel.modelId}. ` +
+      `Index "${path}" uses ${expected.provider}/${expected.model}, but search uses ${model.provider}/${model.modelId}. ` +
       'Use the index’s embedding model or run index() to rebuild with the selected model.',
     );
   }
 
-  const { embedding } = await embed({ model: embeddingModel, value, abortSignal });
+  if (expected.endpointId !== selected.endpointId) {
+    throw new Error(
+      `Index "${path}" was built with a different embedding endpoint. ` +
+      'Use the original endpoint or run index() to rebuild with the current configuration.',
+    );
+  }
+  const result = await withModelCapability(selected.identity, 'embeddings', () => embed({ model, value, abortSignal }));
+  if (isUnsupportedModelCapability(result)) return result;
+  const { embedding } = result;
   if (!isEmbeddingVector(embedding)) {
     throw new Error('The embedding provider returned an invalid query vector. Expected a finite, nonzero vector.');
   }

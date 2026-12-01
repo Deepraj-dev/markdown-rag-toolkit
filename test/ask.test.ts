@@ -16,6 +16,7 @@ beforeEach(async () => {
     '# Runner\r\n\r\n## Retries\r\nThe runner retries twice.\r\nIt waits 30 seconds.\r\n\r\n## Limits\r\nJobs time out after 15 minutes.');
   embeddingModel = new MockEmbeddingModelV4({
     doEmbed: async ({ values }) => ({
+      warnings: [],
       embeddings: values.map((text) => text.startsWith('## Retries') || text.endsWith('?') ? [1, 0] : [0, 1]),
     }),
   });
@@ -35,6 +36,7 @@ function model(output: unknown) {
   return new MockLanguageModelV4({
     doGenerate: {
       content: [{ type: 'text', text: JSON.stringify(output) }],
+      warnings: [],
       finishReason: { unified: 'stop', raw: 'stop' },
       usage: {
         inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
@@ -56,6 +58,7 @@ describe('ask', () => {
     const question = 'How does the runner retry?';
     const result = await ask(question, { indexPath, embeddingModel, generationModel, topK: 2 });
 
+    if (result.status === 'error') throw new Error(result.message);
     expect(result.status).toBe('answered');
     expect(result.answer).toBe('The runner retries twice. [1]\n\nIt waits 30 seconds. [1]');
     expect(result.passages).toHaveLength(2);
@@ -67,7 +70,7 @@ describe('ask', () => {
 
     const [{ prompt }] = generationModel.doGenerateCalls;
     const message = prompt.find(({ role }) => role === 'user');
-    const part = message?.content[0];
+    const part = Array.isArray(message?.content) ? message.content[0] : undefined;
     expect(part).toMatchObject({ type: 'text' });
     if (part?.type !== 'text') throw new Error('Expected a text prompt.');
     expect(JSON.parse(part.text)).toEqual({ question, passages: result.passages });
@@ -81,6 +84,7 @@ describe('ask', () => {
       status: 'insufficient_evidence', reason: 'model_abstained',
       answer: expect.stringContaining('enough evidence'), citations: [],
     });
+    if (result.status === 'error') throw new Error(result.message);
     expect(result.passages).toHaveLength(3);
   });
 
@@ -93,6 +97,7 @@ describe('ask', () => {
     const generationModel = model({ status: 'answered', claims: [supportedClaim, claim] });
     const result = await ask('How does the runner retry?', { indexPath, embeddingModel, generationModel, topK: 1 });
     expect(result).toMatchObject({ status: 'insufficient_evidence', reason: 'unverified_citations', citations: [] });
+    if (result.status === 'error') throw new Error(result.message);
     expect(result.answer).not.toContain('[1]');
     expect(result.passages).toHaveLength(1);
   });

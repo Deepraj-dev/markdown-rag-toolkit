@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MockEmbeddingModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { index, search } from '../src/index.js';
+import { index, isUnsupportedModelCapability, search } from '../src/index.js';
 
 let workingDir: string;
 let docsDir: string;
@@ -29,7 +29,7 @@ function model(
     provider,
     modelId,
     maxEmbeddingsPerCall: null,
-    doEmbed: async ({ values }) => ({ embeddings: values.map(vectorFor) }),
+    doEmbed: async ({ values }) => ({ warnings: [], embeddings: values.map(vectorFor) }),
   });
 }
 
@@ -50,6 +50,7 @@ describe('search', () => {
     const embeddingModel = model(() => [3, 4]);
     const results = await search('  How many retries?  ', { indexPath, embeddingModel, topK: 2 });
     expect(embeddingModel.doEmbedCalls.map(({ values }) => values)).toEqual([['How many retries?']]);
+    if (isUnsupportedModelCapability(results)) throw new Error(results.message);
     expect(results.map(({ headingPath }) => headingPath)).toEqual([['Runner'], ['Runner', 'Retries']]);
     expect(results[1]).toMatchObject({
       id: expect.any(String), path: 'runner.md', startLine: 3, endLine: 4, text: '## Retries\nTry twice.',
@@ -58,6 +59,7 @@ describe('search', () => {
     expect(results[1]).not.toHaveProperty('embedding');
 
     const all = await search('query', { indexPath, embeddingModel, topK: 20 });
+    if (isUnsupportedModelCapability(all)) throw new Error(all.message);
     expect(all).toHaveLength(3);
     expect(all[2].score).toBeCloseTo(-1);
   });
@@ -65,6 +67,7 @@ describe('search', () => {
   it('keeps cosine scores finite for very small and large vectors', async () => {
     await saveIndex((text) => text.includes('Retries') ? [1e308, 1e308] : [0, 1e308]);
     const results = await search('query', { indexPath, embeddingModel: model(() => [1e-300, 1e-300]) });
+    if (isUnsupportedModelCapability(results)) throw new Error(results.message);
     expect(results[0].headingPath).toEqual(['Runner', 'Retries']);
     expect(results[0].score).toBeCloseTo(1);
     expect(results[1].score).toBeCloseTo(Math.SQRT1_2);

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MockEmbeddingModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { index } from '../src/index.js';
+import { index, isUnsupportedModelCapability } from '../src/index.js';
 import type { MarkdownIndex } from '../src/index.js';
 
 let workingDir: string;
@@ -28,7 +28,7 @@ function testModel() {
     provider: 'test',
     modelId: 'test-embedding',
     maxEmbeddingsPerCall: null,
-    doEmbed: async ({ values }) => ({ embeddings: values.map((value) => [value.length, 1]) }),
+    doEmbed: async ({ values }) => ({ warnings: [], embeddings: values.map((value) => [value.length, 1]) }),
   });
 }
 
@@ -46,6 +46,7 @@ describe('index', () => {
 
     const embeddingModel = testModel();
     const summary = await index({ docsDir, indexPath, batchSize: 2, embeddingModel });
+    if (isUnsupportedModelCapability(summary)) throw new Error(summary.message);
     expect(summary).toEqual({
       indexPath, fileCount: 2, passageCount: 3,
       embedding: { provider: 'test', model: 'test-embedding', dimensions: 2 },
@@ -101,7 +102,7 @@ describe('index', () => {
       const previous = await readFile(indexPath, 'utf8');
       const embeddingModel = new MockEmbeddingModelV4({
         maxEmbeddingsPerCall: null,
-        doEmbed: [{ embeddings: [[1, 2]] }, { embeddings }],
+        doEmbed: [{ warnings: [], embeddings: [[1, 2]] }, { warnings: [], embeddings }],
       });
       await expect(index({ docsDir, indexPath, batchSize: 1, embeddingModel })).rejects.toThrow(reason);
       expect(await readFile(indexPath, 'utf8')).toBe(previous);
@@ -126,6 +127,7 @@ describe('index', () => {
     vi.stubGlobal('fetch', fetch);
 
     const summary = await index({ docsDir, indexPath });
+    if (isUnsupportedModelCapability(summary)) throw new Error(summary.message);
     expect(summary.embedding).toEqual({ provider: 'openai.embedding', model: 'text-embedding-3-small', dimensions: 2 });
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, { body, headers }] = fetch.mock.calls[0];

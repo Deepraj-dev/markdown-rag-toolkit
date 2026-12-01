@@ -13,6 +13,7 @@ const indexSchema = indexVersion.extend({
     provider: z.string().min(1),
     model: z.string().min(1),
     dimensions: positiveInteger,
+    endpointId: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   }),
   chunking: z.object({ maxPassageChars: z.number().int().min(2) }),
   passages: z.array(z.object({

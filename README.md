@@ -19,7 +19,7 @@ node examples/index-docs.mjs
 ```
 
 ```ts
-import { index } from 'markdown-rag-toolkit';
+import { index, isUnsupportedModelCapability } from 'markdown-rag-toolkit';
 
 const summary = await index({
   docsDir: './examples/docs',
@@ -27,6 +27,7 @@ const summary = await index({
   batchSize: 32,
   maxPassageChars: 4000,
 });
+if (isUnsupportedModelCapability(summary)) throw new Error(summary.message);
 console.log(summary.passageCount, summary.indexPath);
 ```
 
@@ -43,19 +44,20 @@ node --env-file=.env examples/search-docs.mjs "How many times are transient jobs
 ```
 
 ```ts
-import { search } from 'markdown-rag-toolkit';
+import { search, isUnsupportedModelCapability } from 'markdown-rag-toolkit';
 
 const results = await search('How many times are transient jobs retried?', {
   indexPath: './.mdrag/index.json',
   topK: 3,
 });
 
+if (isUnsupportedModelCapability(results)) throw new Error(results.message);
 for (const { score, path, headingPath, startLine, endLine } of results) {
   console.log(score, path, headingPath.join(' / '), startLine, endLine);
 }
 ```
 
-`search()` embeds the query and ranks passages from the local index by cosine similarity. Scores range from −1 to 1, with higher scores indicating closer matches. Each result includes its exact passage text and source metadata. Search defaults to five matches and uses only the embedding provider, which receives the query text. If you indexed with a custom `embeddingModel`, pass the same model into search. Rebuild the index if you change embedding models or vector dimensions.
+`search()` embeds the query and ranks passages from the local index by cosine similarity. Scores range from −1 to 1, with higher scores indicating closer matches. Each result includes its exact passage text and source metadata. Search defaults to five matches and uses only the embedding provider, which receives the query text. If you indexed with a custom `embeddingModel`, pass the same model into search. Rebuild the index if you change the embedding provider, model, endpoint, or vector dimensions.
 
 ## Ask for a cited answer
 
@@ -70,6 +72,7 @@ node --env-file=.env examples/ask-docs.mjs "In which cloud region does Atlas sto
 import { ask } from 'markdown-rag-toolkit';
 
 const result = await ask('How many times are transient jobs retried?', { topK: 3 });
+if (result.status === 'error') throw new Error(result.message);
 console.log(result.answer);
 for (const citation of result.citations) {
   console.log(citation.number, citation.path, citation.startLine, citation.endLine, citation.quote);
@@ -79,6 +82,50 @@ for (const citation of result.citations) {
 `ask()` returns a status, the answer, numbered citations, and the exact passage records sent to the generation model. Each citation resolves to a retrieved passage and includes a verified verbatim quote and its source line range. The model judges whether each quote supports its claim. If the model abstains or any citation fails validation, the method returns `insufficient_evidence` with a reason and an empty citation list.
 
 The default generation model is OpenAI’s `gpt-4.1-mini`. Pass an AI SDK `generationModel` that supports structured output to choose a different one while retaining the existing embedding configuration. The embedding provider receives the question. The generation provider receives that question and the retrieved passage text and source metadata.
+
+## Configure model providers
+
+Generation and embeddings use separate settings. See [.env.example](.env.example) for the environment variable names. The OpenAI defaults keep existing OpenAI indexes usable.
+
+| Provider | Generation | Embeddings | Credential |
+| --- | --- | --- | --- |
+| `openai` | `gpt-4.1-mini` by default | `text-embedding-3-small` by default | `OPENAI_API_KEY` |
+| `anthropic` | Claude models, such as `claude-sonnet-4-6` | Use a separate embedding provider | `ANTHROPIC_API_KEY` |
+| `google` | Gemini models, such as `gemini-2.5-flash` | Gemini embedding models, such as `gemini-embedding-001` | `GOOGLE_GENERATIVE_AI_API_KEY` |
+| `openai-compatible` | A chat model whose endpoint supports JSON Schema | A model exposed by the endpoint’s embeddings API | `OPENAI_COMPATIBLE_API_KEY`, or a role-specific key |
+
+Set `MDRAG_GENERATION_PROVIDER` and `MDRAG_GENERATION_MODEL` for answers. Set `MDRAG_EMBEDDING_PROVIDER` and `MDRAG_EMBEDDING_MODEL` for indexing and search. Non-OpenAI selections need an explicit model name. For compatible endpoints, set the API root using `MDRAG_GENERATION_BASE_URL` or `MDRAG_EMBEDDING_BASE_URL`. Each role can use its own `MDRAG_GENERATION_API_KEY` or `MDRAG_EMBEDDING_API_KEY`. Leave compatible credentials unset when the endpoint requires none.
+
+Pass a provider selection directly to override environment model selection for that role. This example switches generation to Claude while using the index previously built with OpenAI embeddings.
+
+```ts
+import { ask } from 'markdown-rag-toolkit';
+
+const result = await ask('How often are failed jobs retried?', {
+  generation: { provider: 'anthropic', model: 'claude-sonnet-4-6' },
+  embedding: { provider: 'openai', model: 'text-embedding-3-small' },
+});
+if (result.status === 'error') throw new Error(result.message);
+console.log(result.answer);
+```
+
+The index records the embedding model, provider, dimensions, and a fingerprint of any configured custom embedding endpoint. You can switch generation models or rotate credentials without rebuilding. Hosted embedding providers receive passage text during indexing and the query during search. Hosted generation providers receive the question and the retrieved text, paths, headings, and line ranges during `ask()`. The local index contains passage text and vectors. Keep the index private when the source documents are private.
+
+### Capability errors
+
+`index()`, `search()`, and `ask()` return a typed `UNSUPPORTED_MODEL_CAPABILITY` result for a known missing capability or an explicit provider rejection. It contains `provider`, `model`, `capability`, `suggestedFix`, and `message`. Use `isUnsupportedModelCapability()` to narrow the result, or check for `status === 'error'` on an ask result. Authentication, rate-limit, and network errors continue through the error path.
+
+### CLI
+
+After building the checkout, run these commands with your local `.env`. Once installed as an npm package, the binary is named `mdrag` and reads the same environment variables.
+
+```sh
+node --env-file=.env dist/cli.js index examples/docs
+node --env-file=.env dist/cli.js search "How many times are transient jobs retried?" --top-k 3
+node --env-file=.env dist/cli.js ask "How many times are transient jobs retried?"
+```
+
+The CLI prints successful results as JSON. Errors go to stderr with a nonzero exit status. Add `--debug` to print a stack trace.
 
 ## Parse Markdown
 

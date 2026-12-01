@@ -2,8 +2,11 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { embedMany } from 'ai';
-import { defaultEmbeddingModel, isEmbeddingVector } from './embeddings.js';
-import type { ProviderEmbeddingModel } from './embeddings.js';
+import { checkCapability, isUnsupportedModelCapability, withModelCapability } from './capabilities.js';
+import type { UnsupportedModelCapability } from './capabilities.js';
+import { isEmbeddingVector } from './embeddings.js';
+import { selectEmbedding } from './models.js';
+import type { ModelSelection, ProviderEmbeddingModel } from './models.js';
 import { DEFAULT_INDEX_PATH } from './index-file.js';
 import { parseMarkdown } from './markdown.js';
 import type { MarkdownSection } from './markdown.js';
@@ -14,6 +17,8 @@ export interface IndexOptions {
   readonly docsDir: string;
   /** Destination JSON file. Defaults to .mdrag/index.json relative to the working directory. */
   readonly indexPath?: string;
+  /** Provider selection for embeddings. Defaults to the environment configuration. */
+  readonly embedding?: ModelSelection;
   /** An AI SDK provider model. Defaults to OpenAI text-embedding-3-small. */
   readonly embeddingModel?: ProviderEmbeddingModel;
   /** Maximum passages per embedding batch. Defaults to 64. */
@@ -38,6 +43,8 @@ export interface IndexSummary {
     readonly provider: string;
     readonly model: string;
     readonly dimensions: number;
+    /** Fingerprint of a custom embedding endpoint, when configured. */
+    readonly endpointId?: string;
   };
 }
 
@@ -77,17 +84,23 @@ async function writeIndex(indexPath: string, data: MarkdownIndex): Promise<void>
 export async function index({
   docsDir,
   indexPath = DEFAULT_INDEX_PATH,
-  embeddingModel = defaultEmbeddingModel,
+  embedding: selection,
+  embeddingModel,
   batchSize = 64,
   maxPassageChars = 4000,
   abortSignal,
-}: IndexOptions): Promise<IndexSummary> {
+}: IndexOptions): Promise<IndexSummary | UnsupportedModelCapability> {
   if (!Number.isSafeInteger(batchSize) || batchSize < 1) {
     throw new RangeError('batchSize must be a positive integer.');
   }
   if (!Number.isSafeInteger(maxPassageChars) || maxPassageChars < 2) {
     throw new RangeError('maxPassageChars must be an integer of at least 2.');
   }
+  abortSignal?.throwIfAborted();
+  const selected = selectEmbedding(selection, embeddingModel);
+  const unsupported = checkCapability(selected.identity, 'embeddings');
+  if (unsupported) return unsupported;
+
   const destination = resolve(indexPath);
   if (/\.(md|markdown)$/i.test(destination)) {
     throw new Error('indexPath must point to an index file, separate from Markdown source files.');
@@ -111,20 +124,22 @@ export async function index({
     throw new Error(`No Markdown passages found in "${root}". Add a nonempty .md or .markdown file and try again.`);
   }
 
+  const model = await selected.getModel();
   const indexed: IndexedPassage[] = [];
   let dimensions = 0;
 
   for (let offset = 0; offset < passages.length; offset += batchSize) {
     abortSignal?.throwIfAborted();
     const batch = passages.slice(offset, offset + batchSize);
-    const { embeddings } = await embedMany({
-      model: embeddingModel,
+    const result = await withModelCapability(selected.identity, 'embeddings', () => embedMany({
+      model,
       values: batch.map(({ text }) => text),
       maxParallelCalls: 1,
       abortSignal,
-    });
+    }));
+    if (isUnsupportedModelCapability(result)) return result;
 
-    for (const [position, vector] of embeddings.entries()) {
+    for (const [position, vector] of result.embeddings.entries()) {
       dimensions ||= vector.length;
       if (vector.length !== dimensions || !isEmbeddingVector(vector)) {
         throw new Error('The embedding provider returned an invalid vector. Expected finite, nonzero vectors of the same size.');
@@ -133,7 +148,10 @@ export async function index({
     }
   }
 
-  const embedding = { provider: embeddingModel.provider, model: embeddingModel.modelId, dimensions };
+  const embedding = {
+    provider: model.provider, model: model.modelId, dimensions,
+    ...(selected.endpointId ? { endpointId: selected.endpointId } : {}),
+  };
   abortSignal?.throwIfAborted();
   await writeIndex(destination, {
     version: 1,

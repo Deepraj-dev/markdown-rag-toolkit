@@ -15,7 +15,8 @@
   },
   "files": [
     "dist",
-    "examples"
+    "examples",
+    ".env.example"
   ],
   "keywords": [
     "markdown",
@@ -26,10 +27,13 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test": "vitest run",
+    "test": "npm run build && vitest run",
     "prepack": "npm run build"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.0",
+    "@ai-sdk/google": "^4.0.0",
+    "@ai-sdk/openai-compatible": "^3.0.0",
     "@ai-sdk/openai": "4.0.125",
     "ai": "7.0.184",
     "remark-parse": "11.0.0",
@@ -40,5 +44,8 @@
     "@types/node": "26.6.11",
     "typescript": "5.9.3",
     "vitest": "3.2.7"
+  },
+  "bin": {
+    "mdrag": "./dist/cli.js"
   }
 }

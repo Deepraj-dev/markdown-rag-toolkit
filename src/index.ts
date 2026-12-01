@@ -6,3 +6,6 @@ export { search } from './search.js';
 export type { SearchOptions, SearchResult } from './search.js';
 export { ask } from './ask.js';
 export type { AnswerPassage, AskOptions, AskResult, Citation } from './ask.js';
+export { isUnsupportedModelCapability } from './capabilities.js';
+export type { ModelCapability, UnsupportedModelCapability } from './capabilities.js';
+export type { ModelProvider, ModelSelection } from './models.js';

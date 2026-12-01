@@ -1,13 +1,17 @@
-import { openai } from '@ai-sdk/openai';
 import { generateText, Output } from 'ai';
-import type { LanguageModel } from 'ai';
+import { checkCapability, isUnsupportedModelCapability, withModelCapability } from './capabilities.js';
+import type { UnsupportedModelCapability } from './capabilities.js';
+import { selectGeneration } from './models.js';
+import type { ModelSelection, ProviderGenerationModel } from './models.js';
 import { z } from 'zod';
 import { search } from './search.js';
 import type { SearchOptions, SearchResult } from './search.js';
 
 export interface AskOptions extends SearchOptions {
-  /** AI SDK generation model. Defaults to OpenAI gpt-4.1-mini. */
-  readonly generationModel?: Exclude<LanguageModel, string>;
+  /** Provider selection for generation. Defaults to the environment configuration. */
+  readonly generation?: ModelSelection;
+  /** AI SDK generation model. */
+  readonly generationModel?: ProviderGenerationModel;
 }
 
 export interface AnswerPassage extends Omit<SearchResult, 'score'> {
@@ -35,15 +39,13 @@ interface AnswerContext {
   readonly passages: readonly AnswerPassage[];
 }
 
-export type AskResult = AnswerContext & (
+export type AskResult = UnsupportedModelCapability | (AnswerContext & (
   | { readonly status: 'answered' }
   | {
     readonly status: 'insufficient_evidence';
     readonly reason: 'model_abstained' | 'unverified_citations';
   }
-);
-
-const defaultGenerationModel = openai.chat('gpt-4.1-mini');
+));
 const insufficientAnswer = 'The retrieved passages do not provide enough evidence to answer this question.';
 const instructions = [
   'Answer the question using only the passages in the user message.',
@@ -65,19 +67,31 @@ const answerSchema = z.object({
 
 /** Retrieve evidence, generate an answer, and resolve every citation against the sent text. */
 export async function ask(question: string, {
-  generationModel = defaultGenerationModel,
+  generation,
+  generationModel,
   ...searchOptions
 }: AskOptions = {}): Promise<AskResult> {
-  const passages: AnswerPassage[] = (await search(question, searchOptions))
-    .map(({ score: _score, ...passage }, index) => ({ sourceId: `S${index + 1}`, ...passage }));
+  searchOptions.abortSignal?.throwIfAborted();
+  const selected = selectGeneration(generation, generationModel);
+  const unsupported = checkCapability(selected.identity, 'structured_output');
+  if (unsupported) return unsupported;
 
-  const { output } = await generateText({
-    model: generationModel,
-    system: instructions,
-    prompt: JSON.stringify({ question: question.trim(), passages }),
-    output: Output.object({ schema: answerSchema }),
-    abortSignal: searchOptions.abortSignal,
+  const model = await selected.getModel();
+  const matches = await search(question, searchOptions);
+  if (isUnsupportedModelCapability(matches)) return matches;
+  const passages: AnswerPassage[] = matches.map(({ score: _score, ...passage }, index) => ({ sourceId: `S${index + 1}`, ...passage }));
+
+  const output = await withModelCapability(selected.identity, 'structured_output', async () => {
+    const result = await generateText({
+      model,
+      system: instructions,
+      prompt: JSON.stringify({ question: question.trim(), passages }),
+      output: Output.object({ schema: answerSchema }),
+      abortSignal: searchOptions.abortSignal,
+    });
+    return result.output;
   });
+  if (isUnsupportedModelCapability(output)) return output;
 
   const insufficient = (reason: 'model_abstained' | 'unverified_citations'): AskResult => ({
     status: 'insufficient_evidence',
