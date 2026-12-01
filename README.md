@@ -1,6 +1,6 @@
 # Markdown RAG Toolkit
 
-An MIT-licensed TypeScript toolkit for Node.js 22 and later. The toolkit indexes and searches Markdown with source paths, heading hierarchies, and line ranges. Cited answers are planned for a later stage.
+An MIT-licensed TypeScript toolkit for Node.js 22 and later. Index Markdown, search for relevant passages, and generate answers with citations to the original source lines.
 
 ## Development
 
@@ -56,6 +56,29 @@ for (const { score, path, headingPath, startLine, endLine } of results) {
 ```
 
 `search()` embeds the query and ranks passages from the local index by cosine similarity. Scores range from −1 to 1, with higher scores indicating closer matches. Each result includes its exact passage text and source metadata. Search defaults to five matches and uses only the embedding provider, which receives the query text. If you indexed with a custom `embeddingModel`, pass the same model into search. Rebuild the index if you change embedding models or vector dimensions.
+
+## Ask for a cited answer
+
+Run the sample after indexing. Use the same OpenAI key for the default embedding and generation models.
+
+```sh
+node --env-file=.env examples/ask-docs.mjs
+node --env-file=.env examples/ask-docs.mjs "In which cloud region does Atlas store artifact backups?"
+```
+
+```ts
+import { ask } from 'markdown-rag-toolkit';
+
+const result = await ask('How many times are transient jobs retried?', { topK: 3 });
+console.log(result.answer);
+for (const citation of result.citations) {
+  console.log(citation.number, citation.path, citation.startLine, citation.endLine, citation.quote);
+}
+```
+
+`ask()` returns a status, the answer, numbered citations, and the exact passage records sent to the generation model. Each citation resolves to a retrieved passage and includes a verified verbatim quote and its source line range. The model judges whether each quote supports its claim. If the model abstains or any citation fails validation, the method returns `insufficient_evidence` with a reason and an empty citation list.
+
+The default generation model is OpenAI’s `gpt-4.1-mini`. Pass an AI SDK `generationModel` that supports structured output to choose a different one while retaining the existing embedding configuration. The embedding provider receives the question. The generation provider receives that question and the retrieved passage text and source metadata.
 
 ## Parse Markdown
 
