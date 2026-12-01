@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { openai } from '@ai-sdk/openai';
 import { embedMany } from 'ai';
-import type { EmbeddingModel } from 'ai';
+import { defaultEmbeddingModel, isEmbeddingVector } from './embeddings.js';
+import type { ProviderEmbeddingModel } from './embeddings.js';
+import { DEFAULT_INDEX_PATH } from './index-file.js';
 import { parseMarkdown } from './markdown.js';
 import type { MarkdownSection } from './markdown.js';
 import { chunkSection } from './passages.js';
@@ -14,7 +15,7 @@ export interface IndexOptions {
   /** Destination JSON file. Defaults to .mdrag/index.json relative to the working directory. */
   readonly indexPath?: string;
   /** An AI SDK provider model. Defaults to OpenAI text-embedding-3-small. */
-  readonly embeddingModel?: Exclude<EmbeddingModel, string>;
+  readonly embeddingModel?: ProviderEmbeddingModel;
   /** Maximum passages per embedding batch. Defaults to 64. */
   readonly batchSize?: number;
   /** Maximum UTF-16 code units per passage. Defaults to 4,000. */
@@ -75,8 +76,8 @@ async function writeIndex(indexPath: string, data: MarkdownIndex): Promise<void>
 /** Rebuild a local JSON index and replace the destination only after all embeddings succeed. */
 export async function index({
   docsDir,
-  indexPath = '.mdrag/index.json',
-  embeddingModel = openai.embeddingModel('text-embedding-3-small'),
+  indexPath = DEFAULT_INDEX_PATH,
+  embeddingModel = defaultEmbeddingModel,
   batchSize = 64,
   maxPassageChars = 4000,
   abortSignal,
@@ -125,7 +126,7 @@ export async function index({
 
     for (const [position, vector] of embeddings.entries()) {
       dimensions ||= vector.length;
-      if (vector.length !== dimensions || !vector.every(Number.isFinite) || !vector.some((value) => value !== 0)) {
+      if (vector.length !== dimensions || !isEmbeddingVector(vector)) {
         throw new Error('The embedding provider returned an invalid vector. Expected finite, nonzero vectors of the same size.');
       }
       indexed.push({ ...batch[position], embedding: vector });

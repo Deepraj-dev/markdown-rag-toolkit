@@ -1,6 +1,6 @@
 # Markdown RAG Toolkit
 
-An MIT-licensed TypeScript toolkit for Node.js 22 and later. The toolkit parses and indexes Markdown with source paths, heading hierarchies, and line ranges. Semantic search and cited answers are planned for later stages.
+An MIT-licensed TypeScript toolkit for Node.js 22 and later. The toolkit indexes and searches Markdown with source paths, heading hierarchies, and line ranges. Cited answers are planned for a later stage.
 
 ## Development
 
@@ -33,6 +33,29 @@ console.log(summary.passageCount, summary.indexPath);
 `index()` scans `.md` and `.markdown` files recursively and skips symbolic links. It splits each file at headings and breaks longer sections into smaller passages. Overlong lines can span multiple passages with the same source line number. The saved JSON contains the passage text, a stable ID, relative path, heading hierarchy, inclusive line range, and embedding. It also records the embedding provider, model, vector dimensions, and chunk size.
 
 The default model is OpenAI’s `text-embedding-3-small`. Pass an AI SDK `embeddingModel` to use a different model. The embedding provider receives the passage text in batches, including any heading lines inside each passage. The index stays on disk and contains the full passage text. A successful rebuild replaces the previous index in one operation.
+
+## Search an index
+
+After indexing, run the sample with the same embedding credentials.
+
+```sh
+node --env-file=.env examples/search-docs.mjs "How many times are transient jobs retried?"
+```
+
+```ts
+import { search } from 'markdown-rag-toolkit';
+
+const results = await search('How many times are transient jobs retried?', {
+  indexPath: './.mdrag/index.json',
+  topK: 3,
+});
+
+for (const { score, path, headingPath, startLine, endLine } of results) {
+  console.log(score, path, headingPath.join(' / '), startLine, endLine);
+}
+```
+
+`search()` embeds the query and ranks passages from the local index by cosine similarity. Scores range from −1 to 1, with higher scores indicating closer matches. Each result includes its exact passage text and source metadata. Search defaults to five matches and uses only the embedding provider, which receives the query text. If you indexed with a custom `embeddingModel`, pass the same model into search. Rebuild the index if you change embedding models or vector dimensions.
 
 ## Parse Markdown
 
