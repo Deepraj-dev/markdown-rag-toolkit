@@ -9,3 +9,5 @@ export type { AnswerPassage, AskOptions, AskResult, Citation } from './ask.js';
 export { isUnsupportedModelCapability } from './capabilities.js';
 export type { ModelCapability, UnsupportedModelCapability } from './capabilities.js';
 export type { ModelProvider, ModelSelection } from './models.js';
+export { defineTool } from './tools.js';
+export type { ToolApproval, ToolDefinition, ToolExecutionContext, ToolProposal, ToolResult } from './tools.js';

@@ -127,6 +127,45 @@ node --env-file=.env dist/cli.js ask "How many times are transient jobs retried?
 
 The CLI prints successful results as JSON. Errors go to stderr with a nonzero exit status. Add `--debug` to print a stack trace.
 
+## Register tools
+
+Define tools with a Zod input schema and pass them to `ask()` for one request. For actions that change state, set `requiresApproval: true` and present the proposal from `approveToolCall` to the person making the decision.
+
+```ts
+import { ask, defineTool, type ToolApproval } from 'markdown-rag-toolkit';
+import { z } from 'zod';
+
+export function reschedule(
+  calendar: { move(eventId: string, newStartsAt: string): Promise<unknown> },
+  approveToolCall: ToolApproval,
+) {
+  const moveEvent = defineTool({
+    name: 'move_event',
+    description: 'Reschedule an event by ID to a new ISO date and time.',
+    inputSchema: z.strictObject({ eventId: z.string(), newStartsAt: z.iso.datetime({ offset: true }) }),
+    requiresApproval: true,
+    execute: ({ eventId, newStartsAt }) => calendar.move(eventId, newStartsAt),
+  });
+
+  return ask('Move event planning to 2027-01-12T11:00:00Z.', {
+    tools: [moveEvent],
+    approveToolCall,
+  });
+}
+```
+
+The toolkit validates tool arguments locally. Approval receives an immutable snapshot of the validated arguments, and the executor receives those same values. The callback must return `true` for that proposal. Without a callback, the tool returns an `approval_required` preview and leaves the action unexecuted. Pass an async callback to keep the original request open while your UI waits for approval.
+
+Each request has one tool-planning round. Use a follow-up `ask()` if an action depends on the output of a prior tool. Planning and cited generation finish before any local tools execute, so an unsupported capability result leaves all tools unexecuted. Tool outcomes appear in `toolResults`. When the request produces tool outcomes and there is no supported Markdown answer, the status is `tool_results` with a short execution summary and an empty citation list. The planner receives the question and tool schemas. Tool outputs stay local unless your app includes them in a later request.
+
+Run the mock demo after building and indexing the sample docs. It lists two in-memory calendar events and proposes moving one event by an hour.
+
+```sh
+node --env-file=.env examples/calendar-demo.mjs
+```
+
+For a real calendar, follow the [Google OAuth setup guide](examples/google-calendar.md).
+
 ## Parse Markdown
 
 ```ts

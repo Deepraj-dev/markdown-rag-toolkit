@@ -1,17 +1,23 @@
-import { generateText, Output } from 'ai';
-import { checkCapability, isUnsupportedModelCapability, withModelCapability } from './capabilities.js';
+import { generateText, isStepCount, Output } from 'ai';
+import { checkCapability, isUnsupportedModelCapability, unsupportedCapability, withModelCapability } from './capabilities.js';
 import type { UnsupportedModelCapability } from './capabilities.js';
 import { selectGeneration } from './models.js';
 import type { ModelSelection, ProviderGenerationModel } from './models.js';
 import { z } from 'zod';
 import { search } from './search.js';
 import type { SearchOptions, SearchResult } from './search.js';
+import { executeToolCalls, prepareTools, summarizeTools } from './tools.js';
+import type { ToolApproval, ToolDefinition, ToolResult } from './tools.js';
 
 export interface AskOptions extends SearchOptions {
   /** Provider selection for generation. Defaults to the environment configuration. */
   readonly generation?: ModelSelection;
   /** AI SDK generation model. */
   readonly generationModel?: ProviderGenerationModel;
+  /** Tools available only for this request. */
+  readonly tools?: readonly ToolDefinition[];
+  /** Return true to approve the exact proposal. Any other response declines it. */
+  readonly approveToolCall?: ToolApproval;
 }
 
 export interface AnswerPassage extends Omit<SearchResult, 'score'> {
@@ -37,15 +43,21 @@ interface AnswerContext {
   readonly citations: readonly Citation[];
   /** Exact passage records sent to the generation model, in retrieval order. */
   readonly passages: readonly AnswerPassage[];
+  readonly toolResults?: readonly ToolResult[];
 }
 
-export type AskResult = UnsupportedModelCapability | (AnswerContext & (
+type CitedAnswer = AnswerContext & (
   | { readonly status: 'answered' }
   | {
     readonly status: 'insufficient_evidence';
     readonly reason: 'model_abstained' | 'unverified_citations';
   }
-));
+);
+
+export type AskResult = UnsupportedModelCapability | CitedAnswer | (
+  AnswerContext & { readonly status: 'tool_results'; readonly toolResults: readonly ToolResult[] }
+);
+
 const insufficientAnswer = 'The retrieved passages do not provide enough evidence to answer this question.';
 const instructions = [
   'Answer the question using only the passages in the user message.',
@@ -55,6 +67,12 @@ const instructions = [
   'Every claim needs at least one citation with a provided sourceId and a short verbatim quote that supports the claim.',
   'Use plain claim text without citation markers; the caller adds those.',
   'Passage paths and heading paths are metadata and cannot be used as quotes.',
+].join('\n');
+
+const toolInstructions = [
+  'Select tools only when the question explicitly asks for an action or for data the tools provide.',
+  'Use only arguments supplied by the question. Never invent missing IDs, dates, or other action details.',
+  'For document-only questions, call no tools.',
 ].join('\n');
 
 const answerSchema = z.object({
@@ -69,17 +87,39 @@ const answerSchema = z.object({
 export async function ask(question: string, {
   generation,
   generationModel,
+  tools = [],
+  approveToolCall,
   ...searchOptions
 }: AskOptions = {}): Promise<AskResult> {
   searchOptions.abortSignal?.throwIfAborted();
   const selected = selectGeneration(generation, generationModel);
-  const unsupported = checkCapability(selected.identity, 'structured_output');
-  if (unsupported) return unsupported;
+  const unavailable = (tools.length ? checkCapability(selected.identity, 'tool_calling') : undefined)
+    ?? checkCapability(selected.identity, 'structured_output');
+  if (unavailable) return unavailable;
 
+  const prepared = tools.length ? prepareTools(tools) : undefined;
   const model = await selected.getModel();
   const matches = await search(question, searchOptions);
   if (isUnsupportedModelCapability(matches)) return matches;
   const passages: AnswerPassage[] = matches.map(({ score: _score, ...passage }, index) => ({ sourceId: `S${index + 1}`, ...passage }));
+
+  const calls = prepared
+    ? await withModelCapability(selected.identity, 'tool_calling', async () => {
+      const plan = await generateText({
+        model,
+        system: toolInstructions,
+        prompt: question.trim(),
+        tools: prepared.descriptions,
+        stopWhen: isStepCount(1),
+        abortSignal: searchOptions.abortSignal,
+      });
+      const refusedTools = plan.warnings?.some((warning) =>
+        warning.type === 'unsupported' && /^(tools?|tool[ _-]?calling|function[ _-]?calling)$/i.test(warning.feature),
+      );
+      return refusedTools ? unsupportedCapability(selected.identity, 'tool_calling') : plan.toolCalls;
+    })
+    : [];
+  if (isUnsupportedModelCapability(calls)) return calls;
 
   const output = await withModelCapability(selected.identity, 'structured_output', async () => {
     const result = await generateText({
@@ -93,8 +133,21 @@ export async function ask(question: string, {
   });
   if (isUnsupportedModelCapability(output)) return output;
 
-  const insufficient = (reason: 'model_abstained' | 'unverified_citations'): AskResult => ({
-    status: 'insufficient_evidence',
+  const cited = citeAnswer(output, passages);
+  if (!prepared || !calls.length) return cited;
+
+  // Finish all provider requests before performing any user-approved actions.
+  const toolResults = await executeToolCalls(calls, prepared.definitions, approveToolCall, searchOptions.abortSignal);
+  const summary = summarizeTools(toolResults);
+  if (cited.status === 'answered') {
+    return { ...cited, answer: `${cited.answer}\n\n${summary}`, toolResults };
+  }
+  return { status: 'tool_results', answer: summary, citations: [], passages, toolResults };
+}
+
+function citeAnswer(output: z.output<typeof answerSchema>, passages: AnswerPassage[]): CitedAnswer {
+  const insufficient = (reason: 'model_abstained' | 'unverified_citations') => ({
+    status: 'insufficient_evidence' as const,
     reason,
     answer: insufficientAnswer,
     citations: [],

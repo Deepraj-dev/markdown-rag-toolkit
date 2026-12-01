@@ -37,12 +37,13 @@ const embeddingOnlyModels = new Set([
 ]);
 
 const legacyOpenAIChat = new Set(['gpt-3.5-turbo', 'gpt-4', 'gpt-4-turbo', 'gpt-4-32k']);
+const toolCallingUnsupported = new Set(['openai/gpt-3.5-turbo-instruct', 'openai/gpt-4-0314']);
 const generationOnlyModels = new Set([
   'openai/gpt-4.1-mini', 'openai/gpt-4.1', 'openai/gpt-4o', 'openai/gpt-4o-mini', 'openai/gpt-4-turbo',
   'google/gemini-2.5-flash', 'google/gemini-2.5-pro',
 ]);
 
-function unsupported(identity: ModelIdentity, capability: ModelCapability): UnsupportedModelCapability {
+export function unsupportedCapability(identity: ModelIdentity, capability: ModelCapability): UnsupportedModelCapability {
   const suggestedFix = fixes[capability];
   const message = `${identity.provider}/${identity.model} does not support ${labels[capability]}. ${suggestedFix}`;
   const failure: UnsupportedModelCapability = {
@@ -56,8 +57,10 @@ export function checkCapability(identity: ModelIdentity, capability: ModelCapabi
   const id = `${identity.provider}/${identity.model}`;
   const unavailable = capability === 'embeddings'
     ? identity.provider === 'anthropic' || generationOnlyModels.has(id)
-    : embeddingOnlyModels.has(id) || (capability === 'structured_output' && identity.provider === 'openai' && legacyOpenAIChat.has(identity.model));
-  return unavailable ? unsupported(identity, capability) : undefined;
+    : embeddingOnlyModels.has(id)
+      || (capability === 'tool_calling' && toolCallingUnsupported.has(id))
+      || (capability === 'structured_output' && identity.provider === 'openai' && legacyOpenAIChat.has(identity.model));
+  return unavailable ? unsupportedCapability(identity, capability) : undefined;
 }
 
 export function isUnsupportedModelCapability(value: unknown): value is UnsupportedModelCapability {
@@ -85,7 +88,7 @@ export async function withModelCapability<T>(
     const cause = underlyingProviderError(error);
     const feature = featureNames[capability];
     if (UnsupportedFunctionalityError.isInstance(cause) && feature.test(cause.functionality)) {
-      return unsupported(identity, capability);
+      return unsupportedCapability(identity, capability);
     }
     if (APICallError.isInstance(cause) && [400, 404, 405, 422, 501].includes(cause.statusCode ?? 0)) {
       const data = cause.data as { error?: { param?: unknown; code?: unknown; message?: unknown } } | undefined;
@@ -93,7 +96,7 @@ export async function withModelCapability<T>(
       const details = [cause.message, message, param].filter((part) => typeof part === 'string').join(' ');
       const rejection = /\b(?:not supported|unsupported|does not support|doesn['’]t support|only supported|not available for|not enabled for|unknown parameter|unrecognized (?:parameter|request argument))\b/i;
       if (feature.test(details) && (rejection.test(details) || code === 'unsupported_value' || code === 'unsupported_parameter')) {
-        return unsupported(identity, capability);
+        return unsupportedCapability(identity, capability);
       }
     }
     throw error;
