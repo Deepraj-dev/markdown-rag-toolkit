@@ -24,7 +24,7 @@ interface ResolvedSelection {
   generation(): Promise<ProviderGenerationModel>;
 }
 
-function isProvider(value: string): value is ModelProvider {
+export function isModelProvider(value: string): value is ModelProvider {
   return value === 'openai' || value === 'anthropic' || value === 'google' || value === 'openai-compatible';
 }
 
@@ -44,7 +44,7 @@ function endpoint(value: string): string {
 function resolveSelection(role: ModelRole, selection?: ModelSelection): ResolvedSelection {
   const prefix = `MDRAG_${role.toUpperCase()}`;
   const provider = selection?.provider ?? (process.env[`${prefix}_PROVIDER`]?.trim() || 'openai');
-  if (!isProvider(provider)) {
+  if (!isModelProvider(provider)) {
     throw new Error(`Unknown ${role} provider "${provider}". Choose openai, anthropic, google, or openai-compatible.`);
   }
   const defaultModel = provider === 'openai' ? (role === 'embedding' ? 'text-embedding-3-small' : 'gpt-4.1-mini') : '';
@@ -97,7 +97,7 @@ function resolveSelection(role: ModelRole, selection?: ModelSelection): Resolved
 function directSelection<T extends ProviderEmbeddingModel | ProviderGenerationModel>(model: T, selection?: ModelSelection) {
   if (selection) throw new Error('Choose either a provider selection or a direct AI SDK model for each operation.');
   const prefix = model.provider.split('.')[0];
-  const identity = { provider: isProvider(prefix) ? prefix : model.provider, model: model.modelId };
+  const identity = { provider: isModelProvider(prefix) ? prefix : model.provider, model: model.modelId };
   return { identity, endpointId: undefined, getModel: async () => model };
 }
 

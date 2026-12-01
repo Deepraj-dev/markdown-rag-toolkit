@@ -27,8 +27,9 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && vitest run",
-    "prepack": "npm run build"
+    "test": "npm run build && vitest run --exclude \"**/*.integration.test.ts\"",
+    "prepack": "npm run build",
+    "test:integration:openai": "npm run build && node scripts/test-openai.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.0",

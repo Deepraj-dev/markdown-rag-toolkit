@@ -10,6 +10,14 @@ npm run build
 npm test
 ```
 
+`npm test` uses mocked providers and runs without credentials. To run the optional live test with OpenAI, set `OPENAI_API_KEY` in your environment or local `.env` and run:
+
+```sh
+npm run test:integration:openai
+```
+
+The live test sends the fictional sample passages and questions to OpenAI, so normal API charges apply. It builds a temporary index and checks retrieval, citations, and abstention.
+
 ## Index Markdown
 
 Set `OPENAI_API_KEY` in your environment and run the sample after building the package.
@@ -123,9 +131,10 @@ After building the checkout, run these commands with your local `.env`. Once ins
 node --env-file=.env dist/cli.js index examples/docs
 node --env-file=.env dist/cli.js search "How many times are transient jobs retried?" --top-k 3
 node --env-file=.env dist/cli.js ask "How many times are transient jobs retried?"
+node --env-file=.env dist/cli.js evaluate examples/questions.json
 ```
 
-The CLI prints successful results as JSON. Errors go to stderr with a nonzero exit status. Add `--debug` to print a stack trace.
+The CLI prints successful results as JSON. Errors go to stderr with a nonzero exit status. Add `--debug` to print a stack trace. Run `mdrag --help` to see the command options.
 
 ## Register tools
 
@@ -192,7 +201,7 @@ MDRAG_GENERATION_MODEL=gpt-4.1 node --env-file=.env examples/evaluate-docs.mjs \
   --judge-model gpt-4.1-mini --baseline baseline.json
 ```
 
-Use `--questions <file>` to evaluate your own dataset. To try different chunking, build a second index with `mdrag index examples/docs --index-path .mdrag/smaller.json --max-passage-chars 200` and pass that path to the evaluation script.
+Pass a questions file to `mdrag evaluate` or use `--questions <file>` with the example script. To try different chunking, build a second index with `mdrag index examples/docs --index-path .mdrag/smaller.json --max-passage-chars 200` and pass that path to the evaluation script.
 
 ## Parse Markdown
 
