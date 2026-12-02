@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { CodeBlock } from '../components/code-block';
 import { MotionReveal } from '../components/motion-reveal';
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+
 const pipeline = [
   { icon: Database, title: 'Index', description: 'Split Markdown by heading and embed searchable passages with source line ranges.', href: '/docs/retrieval/' },
   { icon: FileSearch, title: 'Retrieve', description: 'Rank passages by similarity and inspect which sections made the top results.', href: '/docs/retrieval/#search' },
@@ -27,7 +29,7 @@ export default function HomePage() {
         </div>
       </MotionReveal>
       <div className="hero-visual">
-        <Image className="hero-art" src="/images/source-trace.jpg" alt="" fill unoptimized preload sizes="(max-width: 760px) 90vw, 48vw" />
+        <Image className="hero-art" src={`${basePath}/images/source-trace.jpg`} alt="" fill unoptimized preload sizes="(max-width: 760px) 90vw, 48vw" />
         <div className="hero-quote">
           <span><Quote size={15} aria-hidden /> runner.md · line 11</span>
           <p>The runner retries transient failures twice…</p>
@@ -50,7 +52,7 @@ export default function HomePage() {
 
     <section className="wrap home-section home-evidence" aria-labelledby="evidence-title">
       <div className="home-evidence-art">
-        <Image src="/images/retrieval-passes.jpg" alt="" fill unoptimized sizes="(max-width: 760px) 90vw, 45vw" />
+        <Image src={`${basePath}/images/retrieval-passes.jpg`} alt="" fill unoptimized sizes="(max-width: 760px) 90vw, 45vw" />
       </div>
       <MotionReveal className="home-evidence-copy" onScroll>
         <h2 id="evidence-title">When retrieval misses the right section</h2>

@@ -327,6 +327,14 @@ npm run dev:showcase
 
 Open [localhost:3000](http://localhost:3000). The site uses Motion with reduced-motion support, Lucide icons, Radix tabs and dialogs, Shiki syntax highlighting, and locally bundled fonts. To verify the deployable static export, run `npm run build:showcase` and serve `showcase/dist`.
 
+### Deploy the showcase to GitHub Pages
+
+In the GitHub repository, open **Settings → Pages** and choose **GitHub Actions** as the publishing source. Commit and push the workflow to `main`. The **Deploy showcase to GitHub Pages** workflow runs on changes to the showcase, and you can also run it from the Actions tab. It builds and deploys `showcase/dist` using the base path supplied by GitHub Pages.
+
+The default site URL is [deepraj-dev.github.io/markdown-rag-toolkit/](https://deepraj-dev.github.io/markdown-rag-toolkit/). The showcase needs no model credentials. The runnable Next.js example uses a server route and is separate from the static showcase.
+
+For a local build with the Pages path, run `NEXT_PUBLIC_BASE_PATH=/markdown-rag-toolkit npm run build:showcase` and serve the output under `/markdown-rag-toolkit/`.
+
 ## Parse Markdown
 
 ```ts
