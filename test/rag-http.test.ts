@@ -111,6 +111,25 @@ it('keeps index paths out of error responses', async () => {
   await expect(rejected).rejects.not.toThrow(/private.json/);
 });
 
+it('cancels a pending upload before contacting a provider', async () => {
+  const controller = new AbortController();
+  const started = Promise.withResolvers<void>();
+  const cancel = vi.fn();
+  const body = new ReadableStream<Uint8Array>({ pull: () => { started.resolve(); }, cancel });
+  const route = createRagRoute({ indexPath, embeddingModel });
+  const previousCalls = embeddingModel.doEmbedCalls.length;
+  const response = route(new Request(endpoint, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: controller.signal, duplex: 'half',
+  }));
+  await started.promise;
+  controller.abort();
+  const cancelled = await response;
+  expect(cancelled.status).toBe(408);
+  expect(await cancelled.json()).toMatchObject({ code: 'REQUEST_CANCELLED' });
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(embeddingModel.doEmbedCalls).toHaveLength(previousCalls);
+});
+
 it('returns cancellation when an aborted request finishes at the provider', async () => {
   const started = Promise.withResolvers<void>();
   const finished = Promise.withResolvers<void>();

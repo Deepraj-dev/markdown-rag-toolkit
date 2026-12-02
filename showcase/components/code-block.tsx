@@ -1,7 +1,7 @@
 import { codeToHtml } from 'shiki';
 import { CodeWindow } from './code-window';
 
-const languages = { TypeScript: 'tsx', Shell: 'bash', JSON: 'json' } as const;
+const languages = { TypeScript: 'tsx', Shell: 'bash', JSON: 'json', Markdown: 'markdown' } as const;
 type CodeLanguage = keyof typeof languages;
 
 export async function CodeBlock({ code, language = 'TypeScript', filename }: {

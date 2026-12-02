@@ -89,6 +89,19 @@ describe('search', () => {
       .rejects.toThrow(/1 dimensions.*expects 2.*rebuild/i);
     await expect(search('query', { indexPath, embeddingModel: model(() => [0, 0]) }))
       .rejects.toThrow(/invalid query vector/i);
+    await expect(search('query', { indexPath, embeddingModel: model(() => [1, ,]) }))
+      .rejects.toThrow(/invalid query vector/i);
+  });
+
+  it('discards retrieval when an embedding finishes after cancellation', async () => {
+    await saveIndex();
+    const controller = new AbortController();
+    const embeddingModel = model(() => {
+      controller.abort();
+      return [1, 0];
+    });
+    await expect(search('query', { indexPath, embeddingModel, abortSignal: controller.signal }))
+      .rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('explains how to recover from missing, malformed, or unsupported index files', async () => {

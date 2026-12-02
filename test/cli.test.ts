@@ -38,7 +38,7 @@ afterEach(async () => {
 function run(entry: string, args: readonly string[], extraEnv: NodeJS.ProcessEnv = {}) {
   return spawnSync(process.execPath, ['--import', mock, entry, ...args], {
     cwd: directory,
-    env: { ...process.env, OPENAI_API_KEY: 'cli-fixture', ...extraEnv },
+    env: { OPENAI_API_KEY: 'cli-fixture', ...extraEnv },
     encoding: 'utf8',
     timeout: 10_000,
   });
@@ -118,7 +118,8 @@ describe('mdrag CLI', () => {
 
     await writeFile(join(directory, 'invalid.json'), 'private malformed input');
     const failed = run(cli, ['evaluate', 'invalid.json']);
-    expect(failed.status).toBe(1);
+    expect(failed.error).toBeUndefined();
+    expect(failed.status, failed.stderr || `CLI signal: ${failed.signal}`).toBe(1);
     expect(failed.stdout).toBe('');
     expect(failed.stderr).toContain('The questions file "invalid.json" is not valid JSON.');
     expect(failed.stderr).not.toContain('private malformed input');

@@ -16,6 +16,7 @@ function fail(status: number, code: RagHttpErrorCode, message: string, extraHead
 }
 
 async function readBody(request: Request): Promise<{ payload: unknown } | { tooLarge: true }> {
+  request.signal.throwIfAborted();
   if (Number(request.headers.get('Content-Length')) > maxBodyBytes) return { tooLarge: true };
   const reader = request.body?.getReader();
   if (!reader) return { payload: undefined };
@@ -23,19 +24,26 @@ async function readBody(request: Request): Promise<{ payload: unknown } | { tooL
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let size = 0;
   let body = '';
+  const cancel = () => { void reader.cancel(request.signal.reason).catch(() => undefined); };
+  request.signal.addEventListener('abort', cancel, { once: true });
   try {
     for (;;) {
       const { value, done } = await reader.read();
+      request.signal.throwIfAborted();
       if (done) break;
       size += value.byteLength;
       if (size > maxBodyBytes) {
-        await reader.cancel().catch(() => undefined);
+        cancel();
         return { tooLarge: true };
       }
       body += decoder.decode(value, { stream: true });
     }
     return { payload: JSON.parse(body + decoder.decode()) };
+  } catch (error) {
+    cancel();
+    throw error;
   } finally {
+    request.signal.removeEventListener('abort', cancel);
     reader.releaseLock();
   }
 }
@@ -75,6 +83,7 @@ export function createRagRoute(options: RagRouteOptions = {}): (request: Request
     try {
       body = await readBody(request);
     } catch {
+      if (request.signal.aborted) return fail(408, 'REQUEST_CANCELLED', 'The request was cancelled.');
       return fail(400, 'INVALID_REQUEST', 'Send a valid JSON object.');
     }
     if ('tooLarge' in body) return fail(413, 'PAYLOAD_TOO_LARGE', 'The request body is too large.');

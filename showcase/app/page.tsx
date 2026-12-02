@@ -11,7 +11,7 @@ const pipeline = [
 ];
 
 const guides = [
-  { icon: Braces, title: 'Build a React answer panel', description: 'Connect a Next.js route to a client component with loading, error, and citation states.', href: '/docs/react/#render' },
+  { icon: Braces, title: 'Build a Next.js docs app', description: 'Index Markdown, serve a query endpoint, and render ranked passages and cited answers.', href: '/docs/nextjs/' },
   { icon: Layers3, title: 'Switch model providers', description: 'Change the generation provider while keeping a compatible embedding index.', href: '/docs/providers/' },
   { icon: ListChecks, title: 'Evaluate retrieval quality', description: 'Compare named source sections, expected facts, and abstention across runs.', href: '/docs/evaluations/' },
 ];

@@ -40,7 +40,7 @@ mdrag ask "What is our refund policy?"
 
 Without `--output` (or `-o`), the command prints Markdown to stdout. File output creates parent directories and protects existing files from overwrites. Conversion warnings go to stderr.
 
-PDFs with no selectable text need OCR before conversion. Image-only pages in mixed PDFs are skipped, and the remaining page numbers are preserved. Review complex layouts before indexing. Citations use line numbers from the generated Markdown, with PDF page numbers available in the headings. Indexing and answering use your configured providers as usual.
+PDF conversion requires Node.js 22.3 or later. PDFs with no selectable text need OCR before conversion. Image-only pages in mixed PDFs are skipped, and the remaining page numbers are preserved. Review complex layouts before indexing. Citations use line numbers from the generated Markdown, with PDF page numbers available in the headings. Indexing and answering use your configured providers as usual.
 
 ```ts
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -285,7 +285,7 @@ export function DocsAnswer() {
 
 For other frameworks, call `createRagClient().ask(question, { topK, signal })` or `.search(query, { topK, signal })`. The client sends a JSON `POST` with `{ operation: 'ask' | 'search', query, topK? }`. The provided route accepts queries up to 2,000 characters and `topK` from 1 to 20. It uses server-owned provider settings and an existing local index. Deploy the route with a Next.js server and use the app's access controls for any private document corpus.
 
-See the [complete Next.js example](examples/nextjs/) for a page with both search and cited answers.
+See the [runnable Next.js example](examples/nextjs/) for setup commands, a sample Markdown corpus, and a page with both search and cited answers. The showcase includes a **Build a Next.js docs search app** tutorial with the same indexing, route, and frontend workflow.
 
 ## Showcase
 

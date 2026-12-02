@@ -47,6 +47,27 @@ function model(output: unknown) {
 }
 
 describe('ask', () => {
+  it('rejects a blank question before trying model configuration or retrieval', async () => {
+    const generate = model({ status: 'insufficient_evidence', claims: [] });
+    const before = embeddingModel.doEmbedCalls.length;
+    await expect(ask(' \n ', { generationModel: generate, embeddingModel, indexPath })).rejects.toThrow('Question must contain text.');
+    await expect(ask('\t', { generation: { provider: 'openai', model: 'gpt-4-turbo' }, indexPath })).rejects.toThrow('Question must contain text.');
+    expect(generate.doGenerateCalls).toHaveLength(0);
+    expect(embeddingModel.doEmbedCalls).toHaveLength(before);
+  });
+
+  it('discards an answer when generation completes after cancellation', async () => {
+    const controller = new AbortController();
+    const output = model({ status: 'answered', claims: [supportedClaim] });
+    const generate = output.doGenerate.bind(output);
+    output.doGenerate = async (options) => {
+      const result = await generate(options);
+      controller.abort();
+      return result;
+    };
+    await expect(ask('How often?', { indexPath, embeddingModel, generationModel: output, abortSignal: controller.signal }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+  });
   it('uses exact retrieved passages, labels valid evidence, and resolves quote line ranges', async () => {
     const generationModel = model({
       status: 'answered',

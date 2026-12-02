@@ -93,6 +93,7 @@ describe('index', () => {
     { embeddings: [[1]], reason: /invalid vector/ },
     { embeddings: [[0, 0]], reason: /invalid vector/ },
     { embeddings: [[0, Infinity]], reason: /invalid vector/ },
+    { embeddings: [[1, ,]], reason: /invalid vector/ },
     { embeddings: [], reason: /expected 1 embeddings/i },
   ])(
     'preserves the previous index when a later batch returns $embeddings',
@@ -108,6 +109,24 @@ describe('index', () => {
       expect(await readFile(indexPath, 'utf8')).toBe(previous);
     },
   );
+
+  it('keeps the previous snapshot when a provider finishes after cancellation', async () => {
+    const source = join(docsDir, 'runner.md');
+    await writeFile(source, 'Old index content');
+    await index({ docsDir, indexPath, embeddingModel: testModel() });
+    const previous = await readFile(indexPath, 'utf8');
+    await writeFile(source, 'New index content');
+
+    const controller = new AbortController();
+    const embeddingModel = testModel();
+    embeddingModel.doEmbed = async () => {
+      controller.abort();
+      return { warnings: [], embeddings: [[1, 2]] };
+    };
+    await expect(index({ docsDir, indexPath, embeddingModel, abortSignal: controller.signal }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    expect(await readFile(indexPath, 'utf8')).toBe(previous);
+  });
 
   it('rejects empty corpora before embedding or writing a file', async () => {
     await writeFile(join(docsDir, 'empty.md'), ' \t\n');

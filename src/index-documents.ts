@@ -67,13 +67,14 @@ async function markdownPaths(root: string, segments: string[] = []): Promise<str
   return paths;
 }
 
-async function writeIndex(indexPath: string, data: MarkdownIndex): Promise<void> {
+async function writeIndex(indexPath: string, data: MarkdownIndex, signal?: AbortSignal): Promise<void> {
   const parent = dirname(indexPath);
   await mkdir(parent, { recursive: true });
   const temporaryDirectory = await mkdtemp(join(parent, '.mdrag-'));
   try {
     const temporaryFile = join(temporaryDirectory, 'index.json');
-    await writeFile(temporaryFile, JSON.stringify(data) + '\n', { mode: 0o600 });
+    await writeFile(temporaryFile, JSON.stringify(data) + '\n', { mode: 0o600, signal });
+    signal?.throwIfAborted();
     await rename(temporaryFile, indexPath);
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true });
@@ -137,6 +138,7 @@ export async function index({
       maxParallelCalls: 1,
       abortSignal,
     }));
+    abortSignal?.throwIfAborted();
     if (isUnsupportedModelCapability(result)) return result;
 
     for (const [position, vector] of result.embeddings.entries()) {
@@ -158,6 +160,6 @@ export async function index({
     embedding,
     chunking: { maxPassageChars },
     passages: indexed,
-  });
+  }, abortSignal);
   return { indexPath: destination, fileCount: paths.length, passageCount: indexed.length, embedding };
 }

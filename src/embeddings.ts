@@ -1,3 +1,9 @@
 export function isEmbeddingVector(value: unknown): value is number[] {
-  return Array.isArray(value) && value.every(Number.isFinite) && value.some((entry) => entry !== 0);
+  if (!Array.isArray(value)) return false;
+  let nonzero = false;
+  for (const entry of value) {
+    if (!Number.isFinite(entry)) return false;
+    nonzero ||= entry !== 0;
+  }
+  return nonzero;
 }

@@ -62,12 +62,16 @@ describe('convertToMarkdown', () => {
   });
 
   it('escapes plain text and retains existing Markdown', async () => {
-    await expect(convertText(' notes.txt', '# Text\r\n1. literal *text*')).resolves.toMatchObject({
+    await expect(convertText(' notes.txt', '\uFEFF# Text\r\n1. literal *text*')).resolves.toMatchObject({
       format: 'text', markdown: '\\# Text\n1\\. literal \\*text\\*\n',
     });
     await expect(convertText('guide.markdown', '# Heading\n\n*Text*\n')).resolves.toMatchObject({
       format: 'markdown', markdown: '# Heading\n\n*Text*\n',
     });
+  });
+
+  it('does not create indexable text for a CSV of empty cells', async () => {
+    await expect(convertText('empty.csv', ',\n""," "')).rejects.toThrow('No text was found');
   });
 
   it('reports missing files, unsupported formats, and invalid PDFs', async () => {

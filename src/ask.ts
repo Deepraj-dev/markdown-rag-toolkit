@@ -94,6 +94,8 @@ export async function answerQuestion(
   retrieve: (question: string) => ReturnType<typeof search>,
 ): Promise<AskResult> {
   abortSignal?.throwIfAborted();
+  const query = question.trim();
+  if (!query) throw new RangeError('Question must contain text.');
   const selected = selectGeneration(generation, generationModel);
   const unavailable = (tools.length ? checkCapability(selected.identity, 'tool_calling') : undefined)
     ?? checkCapability(selected.identity, 'structured_output');
@@ -101,7 +103,8 @@ export async function answerQuestion(
 
   const prepared = tools.length ? prepareTools(tools) : undefined;
   const model = await selected.getModel();
-  const matches = await retrieve(question);
+  const matches = await retrieve(query);
+  abortSignal?.throwIfAborted();
   if (isUnsupportedModelCapability(matches)) return matches;
   const passages: AnswerPassage[] = matches.map(({ score: _score, ...passage }, index) => ({ sourceId: `S${index + 1}`, ...passage }));
 
@@ -110,7 +113,7 @@ export async function answerQuestion(
       const plan = await generateText({
         model,
         system: toolInstructions,
-        prompt: question.trim(),
+        prompt: query,
         tools: prepared.descriptions,
         stopWhen: isStepCount(1),
         abortSignal,
@@ -121,18 +124,20 @@ export async function answerQuestion(
       return refusedTools ? unsupportedCapability(selected.identity, 'tool_calling') : plan.toolCalls;
     })
     : [];
+  abortSignal?.throwIfAborted();
   if (isUnsupportedModelCapability(calls)) return calls;
 
   const output = await withModelCapability(selected.identity, 'structured_output', async () => {
     const result = await generateText({
       model,
       system: instructions,
-      prompt: JSON.stringify({ question: question.trim(), passages }),
+      prompt: JSON.stringify({ question: query, passages }),
       output: Output.object({ schema: answerSchema }),
       abortSignal,
     });
     return result.output;
   });
+  abortSignal?.throwIfAborted();
   if (isUnsupportedModelCapability(output)) return output;
 
   const cited = citeAnswer(output, passages);

@@ -74,6 +74,15 @@ afterEach(async () => {
 });
 
 describe('evaluate', () => {
+  it('reports null retrieval metrics for datasets with only unanswerable questions', async () => {
+    const result = await evaluate([cases[2]], { indexPath, embeddingModel, retrievalOnly: true });
+    expect(result).toMatchObject({
+      status: 'evaluated',
+      retrieval: { caseCount: 0, recallAtK: null, hitRateAtK: null, mrrAtK: null },
+      answer: null,
+      cases: [{ unanswerable: true, retrieval: { recall: null, reciprocalRank: null } }],
+    });
+  });
   it('separates retrieval misses from correct answers and reports abstention and fact coverage', async () => {
     const generationModel = model('candidate', [
       written('Atlas tries twice after 5 seconds.', 'Atlas retries twice'),

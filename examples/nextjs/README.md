@@ -1,9 +1,37 @@
-# Next.js App Router example
+# Atlas Docs Search
 
-Copy `app/api/rag/route.ts` and `app/page.tsx` into a Next.js App Router application with a Node.js runtime. Install `markdown-rag-toolkit` and use React 18 or 19. The route uses request-time rendering, so run it on a Next.js server rather than as a static export.
+A runnable Next.js App Router app with a Markdown corpus, semantic search, and cited answers. It uses `createRagRoute()` on the server and `useRagAsk()` and `useRagSearch()` in the browser.
 
-1. Put one or more Markdown files in `docs/` and configure your providers in the app's `.env.local`. For the default models, set `OPENAI_API_KEY`.
-2. Build the index from the app root with `node --env-file=.env.local node_modules/markdown-rag-toolkit/dist/cli.js index ./docs`.
-3. Start the Next.js app with `npm run dev` and open [localhost:3000](http://localhost:3000).
+## Run from the toolkit checkout
 
-**Ask** generates a cited answer and lets you expand the retrieved passages. **Search passages** returns ranked sources using the embedding model. Settings such as credentials, models, and the index path belong to the server route. Use a document index appropriate for the audience allowed to call the route.
+Use Node.js 22 or later. From the root of the toolkit repository, build an npm archive and install it in the example.
+
+```sh
+npm install
+package_dir=$(mktemp -d)
+npm pack --pack-destination "$package_dir"
+cd examples/nextjs
+npm install --no-save --no-package-lock "$package_dir/markdown-rag-toolkit-0.1.0.tgz"
+cp .env.example .env.local
+```
+
+Set `OPENAI_API_KEY` in `.env.local` for the default embedding and generation models. Then build the local index and start the development server.
+
+```sh
+npm run index:docs
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Try “How many times does Atlas retry?” in both modes. **Ask** returns a cited answer. **Search passages** returns scored text with source lines. Try “Which cloud region stores backups?” to see how the UI handles insufficient evidence.
+
+If the toolkit version in `package.json` is available on npm, you can install it and the app dependencies with `npm install` from the example directory.
+
+## Where to make changes
+
+| File | Purpose |
+| --- | --- |
+| `docs/` | Markdown corpus. Rerun `npm run index:docs` after editing it. |
+| `app/api/rag/route.ts` | Next.js POST route with the server-side index path and default result count. |
+| `app/page.tsx` | React UI for asking, searching, displaying citations, and cancelling a request. |
+
+For a production build, run `npm run build` and `npm start`. The server needs the model provider environment variables and the generated `.mdrag/index.json`. Use an index appropriate for the audience allowed to call the route.

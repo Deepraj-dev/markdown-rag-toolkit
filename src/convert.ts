@@ -75,7 +75,7 @@ async function pdfToMarkdown(buffer: Buffer, warnings: string[]): Promise<string
 async function csvToMarkdown(text: string): Promise<string> {
   const { parse } = await import('csv-parse/sync');
   const rows: string[][] = parse(text, { bom: true, skip_empty_lines: true });
-  if (!rows.length) return '';
+  if (!rows.some((cells) => cells.some((cell) => cell.trim()))) return '';
   const row = (cells: string[]) => `| ${cells.join(' | ')} |`;
   const [header, ...records] = rows;
   const formatRow = (cells: string[]) => row(cells.map((cell) =>
@@ -88,6 +88,9 @@ export async function convertToMarkdown(inputPath: string): Promise<ConversionRe
   const format = formats.get(extname(inputPath).toLowerCase());
   if (!format) {
     throw new Error(`Unsupported input format for "${inputPath}". Use PDF, DOCX, HTML, CSV, TXT, or Markdown.`);
+  }
+  if (format === 'pdf' && typeof process.getBuiltinModule !== 'function') {
+    throw new Error('PDF conversion requires Node.js 22.3 or later. Upgrade Node.js and try again.');
   }
   let buffer: Buffer;
   try {
@@ -121,7 +124,7 @@ export async function convertToMarkdown(inputPath: string): Promise<ConversionRe
         markdown = await csvToMarkdown(buffer.toString('utf8'));
         break;
       case 'text':
-        markdown = escapeText(buffer.toString('utf8').replace(/\r\n?/g, '\n'));
+        markdown = escapeText(buffer.toString('utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
         break;
       case 'markdown':
         markdown = buffer.toString('utf8');

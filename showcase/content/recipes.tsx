@@ -3,7 +3,7 @@ import { CodeBlock } from '../components/code-block';
 
 export const recipes = {
   title: 'Practical recipes',
-  description: 'Copy working patterns for inspecting retrieved passages, rendering citations, and comparing indexes.',
+  description: 'Copy working patterns for searching, rendering citations, handling HTTP errors, and comparing indexes.',
   sections: [
     { id: 'inspect', title: 'Inspect passages before generating an answer', body: <>
       <p>Start with <code>search()</code> when you want to debug retrieval without calling a generation model. Compare the heading, source path, and line range with the section you expected.</p>
@@ -27,6 +27,43 @@ const answer = await client.ask('How many retries?');
 if (answer.status === 'error') throw new Error(answer.message);
 for (const { citation, passage } of resolveCitations(answer)) {
   console.log(citation.quote, passage.path, citation.startLine, citation.endLine);
+}`} />
+    </> },
+    { id: 'cancel-search', title: 'Cancel a request from plain TypeScript', body: <>
+      <p>Pass an <code>AbortSignal</code> if your UI lets the user cancel a request. The same client can call an endpoint mounted at a different path. In React, use the hook’s <code>reset()</code> to cancel and clear the current result.</p>
+      <CodeBlock filename="search-client.ts" code={`import { createRagClient } from 'markdown-rag-toolkit/client';
+
+const client = createRagClient({ endpoint: '/api/docs' });
+
+export function startSearch(query: string) {
+  const controller = new AbortController();
+  return {
+    result: client.search(query, { topK: 5, signal: controller.signal }),
+    cancel: () => controller.abort(),
+  };
+}`} />
+      <p>The caller should handle rejected requests, including cancelled ones, and display provider capability messages returned as results.</p>
+    </> },
+    { id: 'request-errors', title: 'Handle rate limits and unsupported models', body: <>
+      <p>Unsupported model capability and insufficient evidence arrive as results. Transport and server failures reject with <code>RagClientError</code>. Use these outcomes to give users the relevant next step.</p>
+      <CodeBlock filename="request-answer.ts" code={`import { createRagClient, RagClientError } from 'markdown-rag-toolkit/client';
+
+const client = createRagClient();
+
+export async function getAnswerMessage(question: string) {
+  try {
+    const result = await client.ask(question);
+    if (result.status === 'error') return result.message;
+    return result.answer;
+  } catch (error) {
+    if (error instanceof RagClientError && error.code === 'PROVIDER_RATE_LIMIT') {
+      return 'The provider is rate-limiting requests. Try again later.';
+    }
+    if (error instanceof RagClientError && error.code === 'NETWORK_ERROR') {
+      return 'Could not reach the docs server. Check your connection.';
+    }
+    throw error;
+  }
 }`} />
     </> },
     { id: 'compare', title: 'Compare two chunk sizes', body: <>

@@ -87,6 +87,7 @@ export async function prepareSearch({
     async retrieve(value: string): Promise<SearchResult[] | UnsupportedModelCapability> {
       abortSignal?.throwIfAborted();
       const result = await withModelCapability(selected.identity, 'embeddings', () => embed({ model, value, abortSignal }));
+      abortSignal?.throwIfAborted();
       if (isUnsupportedModelCapability(result)) return result;
       const { embedding } = result;
       if (!isEmbeddingVector(embedding)) {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { CodeBlock } from '../components/code-block';
 import { ProviderExamples } from '../components/provider-examples';
+import { nextjsGuide } from './nextjs-guide';
 import { recipes, troubleshooting } from './recipes';
 
 type DocPage = { title: string; description: string; sections: { id: string; title: string; body: ReactNode }[] };
@@ -24,7 +25,7 @@ node --env-file=.env dist/cli.js ask 'How many times are transient jobs retried?
       { id: 'where-next', title: 'Continue with your workflow', body: <ul>
         <li><Link href="/docs/conversion/">Convert PDF, Word, HTML, and other files to Markdown</Link></li>
         <li><Link href="/docs/cli/">Explore command options and evaluations</Link></li>
-        <li><Link href="/docs/react/">Connect a React UI to a server route</Link></li>
+        <li><Link href="/docs/nextjs/">Build a Next.js docs search app</Link></li>
         <li><Link href="/docs/recipes/">Inspect passage rankings and compare two chunk sizes</Link></li>
       </ul> },
     ],
@@ -49,7 +50,7 @@ mdrag index ./docs`} />
           <tr><td><code>.csv</code></td><td>A table with the first row as column headers</td></tr>
           <tr><td><code>.txt</code>, <code>.md</code>, <code>.markdown</code></td><td>UTF-8 plain text or existing Markdown</td></tr>
         </tbody></table></div>
-        <p>Run OCR on a scanned PDF before conversion. If only some pages have selectable text, review the skipped-page warnings and check the resulting Markdown before indexing.</p>
+        <p>PDF conversion requires Node.js 22.3 or later. Run OCR on a scanned PDF before conversion. If only some pages have selectable text, review the skipped-page warnings and check the resulting Markdown before indexing.</p>
       </> },
       { id: 'api', title: 'Convert from TypeScript', body: <>
         <CodeBlock code={`import { convertToMarkdown } from 'markdown-rag-toolkit';
@@ -133,7 +134,7 @@ for (const citation of result.citations) {
     description: 'Ask questions and search for passages from a React app using a server-side index.',
     sections: [
       { id: 'server', title: 'Create a Next.js route', body: <>
-        <p>Build your index first. The route reads that index and your provider settings in the Node.js runtime. Deploy the route with a Next.js server.</p>
+        <p>Build your index first. The route reads that index and your provider settings in the Node.js runtime. For the full workflow and source files, follow the <Link href="/docs/nextjs/">Next.js app tutorial</Link>.</p>
         <CodeBlock filename="app/api/rag/route.ts" code={`import { createRagRoute } from 'markdown-rag-toolkit/next';
 
 export const runtime = 'nodejs';
@@ -221,6 +222,7 @@ node --env-file=.env dist/cli.js evaluate examples/questions.json --baseline bas
       </> },
     ],
   },
+  nextjs: nextjsGuide,
   recipes,
   troubleshooting,
   api: {
@@ -277,7 +279,7 @@ export type DocSlug = keyof typeof pages;
 
 export const groups = [
   { title: 'Get started', slugs: ['quickstart', 'conversion', 'retrieval', 'answers'] },
-  { title: 'Guides', slugs: ['providers', 'react', 'tools', 'evaluations', 'recipes', 'troubleshooting'] },
+  { title: 'Guides', slugs: ['nextjs', 'react', 'providers', 'tools', 'evaluations', 'recipes', 'troubleshooting'] },
   { title: 'Reference', slugs: ['api', 'cli'] },
 ] as const satisfies readonly { title: string; slugs: readonly DocSlug[] }[];
 

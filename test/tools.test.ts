@@ -117,6 +117,21 @@ describe('request-scoped tools', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
+  it('does not execute a tool if approval arrives after cancellation', async () => {
+    const execute = vi.fn();
+    const controller = new AbortController();
+    const approveToolCall = vi.fn(async () => {
+      controller.abort();
+      return true;
+    });
+    const generationModel = new MockLanguageModelV4({ doGenerate: [plan(reschedule), written()] });
+    await expect(ask('Move event PLAN to 11.', {
+      indexPath, embeddingModel, generationModel, tools: [moveTool(execute)], approveToolCall, abortSignal: controller.signal,
+    })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(approveToolCall).toHaveBeenCalledOnce();
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it('rejects schema violations, malformed JSON, and unregistered tools before approval', async () => {
     const execute = vi.fn();
     const approveToolCall = vi.fn(() => true);
