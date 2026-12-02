@@ -4,6 +4,7 @@ import '@fontsource-variable/manrope';
 import '@fontsource-variable/jetbrains-mono';
 import './global.css';
 import { SiteHeader, SiteFooter } from '../components/site-frame';
+import { themeInitScript } from '../components/theme';
 
 export const metadata: Metadata = {
   title: { default: 'Markdown RAG Toolkit', template: '%s · Markdown RAG Toolkit' },
@@ -11,7 +12,9 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en"><body>
+  return <html lang="en" suppressHydrationWarning><head>
+    <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+  </head><body>
     <a className="skip-link" href="#main">Skip to content</a>
     <SiteHeader />
     {children}
