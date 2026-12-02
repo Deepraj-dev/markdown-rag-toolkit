@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,6 +52,29 @@ function success(runResult: ReturnType<typeof run>) {
 }
 
 describe('mdrag CLI', () => {
+  it('converts a PDF without credentials and indexes the generated Markdown', async () => {
+    const input = fileURLToPath(new URL('./fixtures/conversion.pdf', import.meta.url));
+    const output = 'converted/runner.md';
+    const convert = (args: string[]) => spawnSync(process.execPath, [cli, 'convert', input, ...args], {
+      cwd: directory, encoding: 'utf8', env: {}, timeout: 10_000,
+    });
+
+    const preview = convert([]);
+    expect(preview.status, preview.stderr).toBe(0);
+    expect(preview.stdout).toMatch(/^## Page 1\n\nThe runner retries twice\./);
+    expect(preview.stderr).toContain('Page 2 contains no selectable text');
+
+    const saved = convert(['--output', output]);
+    expect(saved.status, saved.stderr).toBe(0);
+    expect(saved.stdout).toBe('');
+    expect(await readFile(join(directory, output), 'utf8')).toBe(preview.stdout);
+    const repeated = convert(['-o', output]);
+    expect(repeated.status).toBe(1);
+    expect(repeated.stderr).toContain('already exists');
+    expect(await readFile(join(directory, output), 'utf8')).toBe(preview.stdout);
+    expect(success(run(cli, ['index', 'converted']))).toMatchObject({ fileCount: 1, passageCount: 2 });
+  });
+
   it('indexes, searches, answers with citations, and evaluates through separate CLI invocations', async () => {
     const file = 'indexes/atlas.json';
     const flags = ['--index-path', file, '--top-k', '1'];
@@ -91,7 +114,7 @@ describe('mdrag CLI', () => {
   it('shows all commands and explains invalid evaluation input without leaking file contents', async () => {
     const help = run(cli, ['--help']);
     expect(help.status).toBe(0);
-    for (const name of ['index', 'search', 'ask', 'evaluate']) expect(help.stdout).toContain(`mdrag ${name}`);
+    for (const name of ['convert', 'index', 'search', 'ask', 'evaluate']) expect(help.stdout).toContain(`mdrag ${name}`);
 
     await writeFile(join(directory, 'invalid.json'), 'private malformed input');
     const failed = run(cli, ['evaluate', 'invalid.json']);

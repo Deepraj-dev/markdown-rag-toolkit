@@ -1,15 +1,18 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, extname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { APICallError, LoadAPIKeyError } from 'ai';
 import { z } from 'zod';
 import { ask } from './ask.js';
 import { isUnsupportedModelCapability, underlyingProviderError } from './capabilities.js';
+import { convertToMarkdown } from './convert.js';
 import { evaluate } from './evaluate.js';
 import { index } from './index-documents.js';
 import { isModelProvider } from './models.js';
 import { search } from './search.js';
 
 const usage = `Usage:
+  mdrag convert <file> [--output <markdown-file>]
   mdrag index <directory> [--index-path <file>] [--batch-size <n>] [--max-passage-chars <n>]
   mdrag search <query> [--index-path <file>] [--top-k <n>]
   mdrag ask <question> [--index-path <file>] [--top-k <n>]
@@ -17,7 +20,8 @@ const usage = `Usage:
                  [--retrieval-only] [--judge-model <model>] [--judge-provider <provider>]
                  [--judge-base-url <url>] [--baseline <report.json>]
 
-Set provider, model, and credential environment variables as described in .env.example.
+Convert supports PDF, DOCX, HTML, CSV, TXT, and Markdown without credentials.
+For AI commands, set model and credential environment variables as described in .env.example.
 Use --debug to show error stack traces.`;
 
 const metricValues = z.record(z.string(), z.number().nullable());
@@ -77,6 +81,7 @@ const options = {
   'top-k': { type: 'string' },
   'batch-size': { type: 'string' },
   'max-passage-chars': { type: 'string' },
+  output: { type: 'string', short: 'o' },
   questions: { type: 'string' },
   'retrieval-only': { type: 'boolean' },
   'judge-provider': { type: 'string' },
@@ -129,6 +134,27 @@ function numberOption(value?: string): number | undefined {
   return value === undefined ? undefined : Number(value);
 }
 
+async function convertFile(input: string, output?: string): Promise<void> {
+  if (output !== undefined && !['.md', '.markdown'].includes(extname(output).toLowerCase())) {
+    throw new Error('--output must be a path ending in .md or .markdown.');
+  }
+  const { markdown, warnings } = await convertToMarkdown(input);
+  if (output === undefined) {
+    process.stdout.write(markdown);
+  } else {
+    try {
+      await mkdir(dirname(output), { recursive: true });
+      await writeFile(output, markdown, { flag: 'wx' });
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+        throw new Error(`Output file "${output}" already exists. Choose a different --output path.`, { cause: error });
+      }
+      throw error;
+    }
+  }
+  for (const warning of warnings) console.error(`Warning: ${warning}`);
+}
+
 async function runCommand(args: readonly string[]): Promise<number> {
   const { positionals, values } = parseArgs({ args: [...args], allowPositionals: true, options });
 
@@ -139,11 +165,16 @@ async function runCommand(args: readonly string[]): Promise<number> {
 
   const [command, input, ...extra] = positionals;
   if (extra.length) throw new Error(usage);
+  if (command !== 'convert' && values.output !== undefined) throw new Error('--output is only available for mdrag convert.');
   const indexPath = values['index-path'];
   const topK = numberOption(values['top-k']);
 
   let result;
   switch (command) {
+    case 'convert':
+      if (input === undefined) throw new Error(usage);
+      await convertFile(input, values.output);
+      return 0;
     case 'index':
       if (input === undefined) throw new Error(usage);
       result = await index({

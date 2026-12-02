@@ -18,6 +18,40 @@ npm run test:integration:openai
 
 The live test sends the fictional sample passages and questions to OpenAI, so normal API charges apply. It builds a temporary index and checks retrieval, citations, and abstention.
 
+## Convert documents to Markdown
+
+Use `mdrag convert` to prepare documents before indexing. Conversion runs locally and requires no API key. From a checkout, build once with `npm run build` and replace `mdrag` with `node dist/cli.js`.
+
+```sh
+mdrag convert ./incoming/handbook.pdf --output ./docs/handbook.md
+mdrag convert ./incoming/guide.docx --output ./docs/guide.md
+mdrag convert ./incoming/policies.html
+mdrag index ./docs
+mdrag ask "What is our refund policy?"
+```
+
+| Input | What you get |
+| --- | --- |
+| `.pdf` | Selectable text under the original page numbers |
+| `.docx` | Text, Word headings, lists, and inline formatting |
+| `.html`, `.htm` | Text, headings, lists, and links from a UTF-8 HTML file |
+| `.csv` | Markdown table using the first row as column headers |
+| `.txt`, `.md`, `.markdown` | UTF-8 plain text or existing Markdown |
+
+Without `--output` (or `-o`), the command prints Markdown to stdout. File output creates parent directories and protects existing files from overwrites. Conversion warnings go to stderr.
+
+PDFs with no selectable text need OCR before conversion. Image-only pages in mixed PDFs are skipped, and the remaining page numbers are preserved. Review complex layouts before indexing. Citations use line numbers from the generated Markdown, with PDF page numbers available in the headings. Indexing and answering use your configured providers as usual.
+
+```ts
+import { mkdir, writeFile } from 'node:fs/promises';
+import { convertToMarkdown } from 'markdown-rag-toolkit';
+
+const { markdown, warnings } = await convertToMarkdown('./incoming/handbook.pdf');
+await mkdir('./docs', { recursive: true });
+await writeFile('./docs/handbook.md', markdown, { flag: 'wx' });
+for (const warning of warnings) console.warn(warning);
+```
+
 ## Index Markdown
 
 Set `OPENAI_API_KEY` in your environment and run the sample after building the package.
@@ -134,7 +168,7 @@ node --env-file=.env dist/cli.js ask "How many times are transient jobs retried?
 node --env-file=.env dist/cli.js evaluate examples/questions.json
 ```
 
-The CLI prints successful results as JSON. Errors go to stderr with a nonzero exit status. Add `--debug` to print a stack trace. Run `mdrag --help` to see the command options.
+The indexing, retrieval, answer, and evaluation commands print successful results as JSON. The converter outputs Markdown. Errors go to stderr with a nonzero exit status. Add `--debug` to print a stack trace. Run `mdrag --help` to see the command options.
 
 ## Register tools
 
@@ -202,6 +236,67 @@ MDRAG_GENERATION_MODEL=gpt-4.1 node --env-file=.env examples/evaluate-docs.mjs \
 ```
 
 Pass a questions file to `mdrag evaluate` or use `--questions <file>` with the example script. To try different chunking, build a second index with `mdrag index examples/docs --index-path .mdrag/smaller.json --max-passage-chars 200` and pass that path to the evaluation script.
+
+## React and Next.js
+
+```sh
+npm install markdown-rag-toolkit
+```
+
+| Import | Public API |
+| --- | --- |
+| `markdown-rag-toolkit/client` | `createRagClient()`, `resolveCitations()`, and `RagClientError` for browser and TypeScript apps |
+| `markdown-rag-toolkit/react` | `useRagAsk()` and `useRagSearch()` for React 18 and 19 |
+| `markdown-rag-toolkit/next` | `createRagRoute()` for the Next.js App Router on the Node.js runtime |
+
+Build a server-side index first with `mdrag index ./docs`. Use the same embedding configuration for indexing and serving queries. Then map your index to an API endpoint.
+
+```ts
+// app/api/rag/route.ts
+import { createRagRoute } from 'markdown-rag-toolkit/next';
+
+export const runtime = 'nodejs';
+export const POST = createRagRoute({ indexPath: '.mdrag/index.json', topK: 3 });
+```
+
+Use the hooks in a Client Component or standard React component. Both default to `/api/rag`. Pass a client created with `createRagClient({ endpoint: '/api/docs' })` to use a custom endpoint. Create that client outside the component or memoize it.
+
+```tsx
+'use client';
+
+import { useRagAsk } from 'markdown-rag-toolkit/react';
+
+export function DocsAnswer() {
+  const { ask, reset, status, result, error } = useRagAsk();
+  return (
+    <section>
+      <button onClick={() => void ask('How many times are jobs retried?', { topK: 3 })}>Ask the docs</button>
+      <button onClick={reset}>Clear</button>
+      {status === 'pending' && <p role="status">Searching…</p>}
+      {error && <p role="alert">{error.message}</p>}
+      {result?.status === 'error' && <p role="alert">{result.message}</p>}
+      {result && result.status !== 'error' && <p>{result.answer}</p>}
+    </section>
+  );
+}
+```
+
+`useRagSearch()` provides `search()` with the same request states and returns scored passages without generation. A new request, `reset()`, or unmount cancels the current request. An unsupported model capability remains a typed result. HTTP, network, and invalid response failures appear in the hook’s `error` as a `RagClientError`. Use `resolveCitations(answer)` to pair each citation with its retrieved passage and original line range.
+
+For other frameworks, call `createRagClient().ask(question, { topK, signal })` or `.search(query, { topK, signal })`. The client sends a JSON `POST` with `{ operation: 'ask' | 'search', query, topK? }`. The provided route accepts queries up to 2,000 characters and `topK` from 1 to 20. It uses server-owned provider settings and an existing local index. Deploy the route with a Next.js server and use the app's access controls for any private document corpus.
+
+See the [complete Next.js example](examples/nextjs/) for a page with both search and cited answers.
+
+## Showcase
+
+The Next.js showcase has a landing page and searchable documentation for the CLI, TypeScript API, React integration, providers, tools, and evaluations. The guides include copyable recipes and troubleshooting steps.
+
+```sh
+npm --prefix showcase install
+npm run dev:showcase
+```
+
+Open [localhost:3000](http://localhost:3000). The site uses Motion with reduced-motion support, Lucide icons, Radix tabs and dialogs, Shiki syntax highlighting, and locally bundled fonts. To verify the deployable static export, run `npm run build:showcase` and serve `showcase/dist`.
 
 ## Parse Markdown
 
