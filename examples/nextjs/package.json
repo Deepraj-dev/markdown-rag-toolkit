@@ -1,7 +1,9 @@
 {
   "name": "markdown-rag-nextjs-example",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,7 +11,7 @@
     "index:docs": "node --env-file=.env.local node_modules/markdown-rag-toolkit/dist/cli.js index docs"
   },
   "dependencies": {
-    "markdown-rag-toolkit": "0.1.0",
+    "markdown-rag-toolkit": "0.1.1",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"

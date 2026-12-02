@@ -1,6 +1,6 @@
 {
   "name": "markdown-rag-toolkit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Markdown RAG toolkit for Node.js with cited answers, semantic search, a CLI, and React and Next.js integrations",
   "type": "module",
   "license": "MIT",
