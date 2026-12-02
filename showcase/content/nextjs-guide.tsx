@@ -9,12 +9,11 @@ export const nextjsGuide = {
   sections: [
     { id: 'run-example', title: 'Run the complete example', body: <>
       <p>Atlas Docs Search is a runnable Next.js App Router app with a sample corpus, an index command, and a page with both question and search modes. It requires Node.js 22+ and model credentials. <a href={exampleSource}>View the example source</a>.</p>
-      <p>From the toolkit checkout, build the local npm package and install it in the example.</p>
-      <CodeBlock language="Shell" code={`npm install
-package_dir=$(mktemp -d)
-npm pack --pack-destination "$package_dir"
-cd examples/nextjs
-npm install --no-save --no-package-lock "$package_dir/markdown-rag-toolkit-0.1.0.tgz"
+      <p>From a project with <code>markdown-rag-toolkit</code> installed, copy the bundled example into a fresh directory. The app installs its own dependencies from npm.</p>
+      <CodeBlock language="Shell" code={`cp -R ./node_modules/markdown-rag-toolkit/examples/nextjs ./atlas-docs-search
+cd atlas-docs-search
+npm install
+printf '%s\\n' node_modules/ .next/ .mdrag/ .env.local >> .gitignore
 cp .env.example .env.local
 # Set OPENAI_API_KEY in .env.local before running the next command.
 npm run index:docs
@@ -22,7 +21,7 @@ npm run dev`} />
       <p>Open <a href="http://localhost:3000">localhost:3000</a> and ask how many times Atlas retries. The answer should cite <code>runner.md</code>. Try the same question with Search passages to see the ranked excerpt and its score.</p>
     </> },
     { id: 'create-app', title: 'Create your own app and index', body: <>
-      <p>For a fresh app, use the App Router and TypeScript. Install the published toolkit or use the local tarball from the previous step.</p>
+      <p>For a fresh app, use the App Router and TypeScript and install the toolkit from npm.</p>
       <CodeBlock language="Shell" code={`npx create-next-app@latest docs-search --ts --app --no-src-dir --use-npm --yes
 cd docs-search
 npm install markdown-rag-toolkit

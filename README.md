@@ -2,6 +2,18 @@
 
 An MIT-licensed TypeScript toolkit for Node.js 22 and later. Index Markdown, search for relevant passages, and generate answers with citations to the original source lines.
 
+## Install
+
+Install [markdown-rag-toolkit from npm](https://www.npmjs.com/package/markdown-rag-toolkit) in a Node.js or Next.js project.
+
+```sh
+npm install markdown-rag-toolkit
+```
+
+For terminal use, run the CLI with `npx mdrag --help` from a project where the toolkit is installed. To make the `mdrag` command available across projects, run `npm install -g markdown-rag-toolkit`.
+
+Use [the provider configuration guide](#configure-model-providers) to set your credentials and select models. [Release notes](CHANGELOG.md) and the [contribution guide](CONTRIBUTING.md) are available in the repository.
+
 ## Development
 
 ```sh
@@ -20,14 +32,14 @@ The live test sends the fictional sample passages and questions to OpenAI, so no
 
 ## Convert documents to Markdown
 
-Use `mdrag convert` to prepare documents before indexing. Conversion runs locally and requires no API key. From a checkout, build once with `npm run build` and replace `mdrag` with `node dist/cli.js`.
+Use `mdrag convert` to prepare documents before indexing. Conversion runs locally and requires no API key. These commands use the project-local npm installation.
 
 ```sh
-mdrag convert ./incoming/handbook.pdf --output ./docs/handbook.md
-mdrag convert ./incoming/guide.docx --output ./docs/guide.md
-mdrag convert ./incoming/policies.html
-mdrag index ./docs
-mdrag ask "What is our refund policy?"
+npx mdrag convert ./incoming/handbook.pdf --output ./docs/handbook.md
+npx mdrag convert ./incoming/guide.docx --output ./docs/guide.md
+npx mdrag convert ./incoming/policies.html
+npx mdrag index ./docs
+npx mdrag ask "What is our refund policy?"
 ```
 
 | Input | What you get |
@@ -54,17 +66,17 @@ for (const warning of warnings) console.warn(warning);
 
 ## Index Markdown
 
-Set `OPENAI_API_KEY` in your environment and run the sample after building the package.
+Set `OPENAI_API_KEY` in your shell and index the Markdown bundled with the npm package. Pass `./docs` instead to index your own files.
 
 ```sh
-node examples/index-docs.mjs
+npx mdrag index ./node_modules/markdown-rag-toolkit/examples/docs
 ```
 
 ```ts
 import { index, isUnsupportedModelCapability } from 'markdown-rag-toolkit';
 
 const summary = await index({
-  docsDir: './examples/docs',
+  docsDir: './node_modules/markdown-rag-toolkit/examples/docs',
   indexPath: './.mdrag/index.json',
   batchSize: 32,
   maxPassageChars: 4000,
@@ -82,7 +94,7 @@ The default model is OpenAI’s `text-embedding-3-small`. Pass an AI SDK `embedd
 After indexing, run the sample with the same embedding credentials.
 
 ```sh
-node --env-file=.env examples/search-docs.mjs "How many times are transient jobs retried?"
+npx mdrag search "How many times are transient jobs retried?"
 ```
 
 ```ts
@@ -106,8 +118,8 @@ for (const { score, path, headingPath, startLine, endLine } of results) {
 Run the sample after indexing. Use the same OpenAI key for the default embedding and generation models.
 
 ```sh
-node --env-file=.env examples/ask-docs.mjs
-node --env-file=.env examples/ask-docs.mjs "In which cloud region does Atlas store artifact backups?"
+npx mdrag ask "How many times are transient jobs retried?"
+npx mdrag ask "In which cloud region does Atlas store artifact backups?"
 ```
 
 ```ts
@@ -159,13 +171,10 @@ The index records the embedding model, provider, dimensions, and a fingerprint o
 
 ### CLI
 
-After building the checkout, run these commands with your local `.env`. Once installed as an npm package, the binary is named `mdrag` and reads the same environment variables.
+Run CLI commands with `npx mdrag` from a project with the toolkit installed, or `mdrag` after a global installation. The CLI reads credentials from the shell environment. To use a local `.env` file, pass it to Node.js when invoking the installed CLI.
 
 ```sh
-node --env-file=.env dist/cli.js index examples/docs
-node --env-file=.env dist/cli.js search "How many times are transient jobs retried?" --top-k 3
-node --env-file=.env dist/cli.js ask "How many times are transient jobs retried?"
-node --env-file=.env dist/cli.js evaluate examples/questions.json
+node --env-file=.env ./node_modules/markdown-rag-toolkit/dist/cli.js ask "How many times are transient jobs retried?"
 ```
 
 The indexing, retrieval, answer, and evaluation commands print successful results as JSON. The converter outputs Markdown. Errors go to stderr with a nonzero exit status. Add `--debug` to print a stack trace. Run `mdrag --help` to see the command options.
@@ -201,10 +210,10 @@ The toolkit validates tool arguments locally. Approval receives an immutable sna
 
 Each request has one tool-planning round. Use a follow-up `ask()` if an action depends on the output of a prior tool. Planning and cited generation finish before any local tools execute, so an unsupported capability result leaves all tools unexecuted. Tool outcomes appear in `toolResults`. When the request produces tool outcomes and there is no supported Markdown answer, the status is `tool_results` with a short execution summary and an empty citation list. The planner receives the question and tool schemas. Tool outputs stay local unless your app includes them in a later request.
 
-Run the mock demo after building and indexing the sample docs. It lists two in-memory calendar events and proposes moving one event by an hour.
+Run the bundled mock calendar example after indexing the sample docs. It lists two in-memory calendar events and proposes moving one event by an hour.
 
 ```sh
-node --env-file=.env examples/calendar-demo.mjs
+node --env-file=.env ./node_modules/markdown-rag-toolkit/examples/calendar-demo.mjs
 ```
 
 For a real calendar, follow the [Google OAuth setup guide](examples/google-calendar.md).
@@ -213,11 +222,11 @@ For a real calendar, follow the [Google OAuth setup guide](examples/google-calen
 
 The [sample question set](examples/questions.json) contains expected source sections and answer facts for three answerable questions, plus one question marked `unanswerable`. Each expected section is identified by the file path relative to the indexed directory and the full heading path. Set both expected lists to empty for unanswerable cases.
 
-Build and index the sample docs, then run an evaluation with the same embedding credentials. A full evaluation also uses your configured generation credentials.
+Index the bundled sample docs, then run an evaluation with the same embedding credentials. A full evaluation also uses your configured generation credentials.
 
 ```sh
-node --env-file=.env examples/evaluate-docs.mjs --top-k 5
-node --env-file=.env examples/evaluate-docs.mjs --top-k 5 --retrieval-only
+npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json --top-k 5
+npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json --top-k 5 --retrieval-only
 ```
 
 `evaluate(cases, options)` returns per-case results and separate retrieval and answer summaries.
@@ -230,12 +239,12 @@ Pass `retrievalOnly: true` to run only the embedding and ranking checks. In full
 To compare runs, save a baseline and pass it to the next run. Keep the question set, top-k, and judge fixed when isolating a change. The report records model names and the saved index’s chunk size. You can use `--index-path` to compare different indexes.
 
 ```sh
-node --env-file=.env examples/evaluate-docs.mjs --judge-model gpt-4.1-mini > baseline.json
-MDRAG_GENERATION_MODEL=gpt-4.1 node --env-file=.env examples/evaluate-docs.mjs \
+npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json --judge-model gpt-4.1-mini > baseline.json
+MDRAG_GENERATION_MODEL=gpt-4.1 npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json \
   --judge-model gpt-4.1-mini --baseline baseline.json
 ```
 
-Pass a questions file to `mdrag evaluate` or use `--questions <file>` with the example script. To try different chunking, build a second index with `mdrag index examples/docs --index-path .mdrag/smaller.json --max-passage-chars 200` and pass that path to the evaluation script.
+To compare chunk sizes, build a second index with `npx mdrag index ./node_modules/markdown-rag-toolkit/examples/docs --index-path .mdrag/smaller.json --max-passage-chars 200`, then pass that `--index-path` to `npx mdrag evaluate`.
 
 ## React and Next.js
 
@@ -249,7 +258,7 @@ npm install markdown-rag-toolkit
 | `markdown-rag-toolkit/react` | `useRagAsk()` and `useRagSearch()` for React 18 and 19 |
 | `markdown-rag-toolkit/next` | `createRagRoute()` for the Next.js App Router on the Node.js runtime |
 
-Build a server-side index first with `mdrag index ./docs`. Use the same embedding configuration for indexing and serving queries. Then map your index to an API endpoint.
+Build a server-side index first with `npx mdrag index ./docs`. Use the same embedding configuration for indexing and serving queries. Then map your index to an API endpoint.
 
 ```ts
 // app/api/rag/route.ts
@@ -286,6 +295,26 @@ export function DocsAnswer() {
 For other frameworks, call `createRagClient().ask(question, { topK, signal })` or `.search(query, { topK, signal })`. The client sends a JSON `POST` with `{ operation: 'ask' | 'search', query, topK? }`. The provided route accepts queries up to 2,000 characters and `topK` from 1 to 20. It uses server-owned provider settings and an existing local index. Deploy the route with a Next.js server and use the app's access controls for any private document corpus.
 
 See the [runnable Next.js example](examples/nextjs/) for setup commands, a sample Markdown corpus, and a page with both search and cited answers. The showcase includes a **Build a Next.js docs search app** tutorial with the same indexing, route, and frontend workflow.
+
+## Public API reference
+
+| Import | Runtime exports |
+| --- | --- |
+| `markdown-rag-toolkit` | `parseMarkdown()`, `convertToMarkdown()`, `index()`, `search()`, `ask()`, `isUnsupportedModelCapability()`, `defineTool()`, `evaluate()` |
+| `markdown-rag-toolkit/client` | `createRagClient()`, `resolveCitations()`, `RagClientError` |
+| `markdown-rag-toolkit/react` | `useRagAsk()`, `useRagSearch()` |
+| `markdown-rag-toolkit/next` | `createRagRoute()` |
+
+The browser client exposes `client.ask(question, options?)` and `client.search(query, options?)`. Both accept `topK` and an optional `AbortSignal` as `signal`. They return a typed capability result when a model lacks a required feature. Transport and HTTP failures reject with `RagClientError`, which provides `code`, `message`, and, when available, the HTTP `status`. Calling `resolveCitations()` pairs the returned citations with their retrieved passages.
+
+### TypeScript exports
+
+| Import | Types |
+| --- | --- |
+| `markdown-rag-toolkit` | `MarkdownSection`, `ConversionResult`, `DocumentFormat`, `IndexedPassage`, `IndexOptions`, `IndexSummary`, `MarkdownIndex`, `SearchOptions`, `SearchResult`, `AnswerPassage`, `AskOptions`, `AskResult`, `Citation`, `ModelCapability`, `UnsupportedModelCapability`, `ModelProvider`, `ModelSelection`, `ToolApproval`, `ToolDefinition`, `ToolExecutionContext`, `ToolProposal`, `ToolResult`, `EvaluateOptions`, `EvaluationAnswer`, `EvaluationCase`, `EvaluationCaseReport`, `EvaluationReport`, `EvaluationRetrieval`, `EvaluationSource`, `FactJudgment` |
+| `markdown-rag-toolkit/client` | `RagClient`, `RagClientOptions`, `RagRequestOptions`, `RagAnswer`, `RagSearchResult`, `RagClientErrorCode`, `AnswerPassage`, `Citation`, `SearchResult`, `UnsupportedModelCapability` |
+| `markdown-rag-toolkit/react` | `RagRequestState<T>` |
+| `markdown-rag-toolkit/next` | `RagRouteOptions` |
 
 ## Showcase
 

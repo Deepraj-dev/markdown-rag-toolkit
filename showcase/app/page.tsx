@@ -27,7 +27,7 @@ export default function HomePage() {
         </div>
       </MotionReveal>
       <div className="hero-visual">
-        <Image className="hero-art" src="/images/source-trace.jpg" alt="" fill unoptimized preload sizes="(max-width: 690px) 90vw, 48vw" />
+        <Image className="hero-art" src="/images/source-trace.jpg" alt="" fill unoptimized preload sizes="(max-width: 760px) 90vw, 48vw" />
         <div className="hero-quote">
           <span><Quote size={15} aria-hidden /> runner.md · line 11</span>
           <p>The runner retries transient failures twice…</p>
@@ -50,7 +50,7 @@ export default function HomePage() {
 
     <section className="wrap home-section home-evidence" aria-labelledby="evidence-title">
       <div className="home-evidence-art">
-        <Image src="/images/retrieval-passes.jpg" alt="" fill unoptimized sizes="(max-width: 690px) 90vw, 45vw" />
+        <Image src="/images/retrieval-passes.jpg" alt="" fill unoptimized sizes="(max-width: 760px) 90vw, 45vw" />
       </div>
       <MotionReveal className="home-evidence-copy" onScroll>
         <h2 id="evidence-title">When retrieval misses the right section</h2>
@@ -63,13 +63,12 @@ export default function HomePage() {
       <MotionReveal className="start-copy" onScroll>
         <Terminal size={24} aria-hidden />
         <h2 id="start-title">Run your first query locally</h2>
-        <p>From the toolkit checkout, set <code>OPENAI_API_KEY</code> in your local <code>.env</code> and run these commands against the included sample docs.</p>
+        <p>Install from npm in your project, set <code>OPENAI_API_KEY</code> in your shell, and ask a question about the included sample docs.</p>
         <Link className="button button-secondary" href="/docs/cli/">CLI reference</Link>
       </MotionReveal>
-      <CodeBlock language="Shell" filename="Terminal" code={`npm install
-npm run build
-node --env-file=.env dist/cli.js index examples/docs
-node --env-file=.env dist/cli.js ask 'How many retries?'`} />
+      <CodeBlock language="Shell" filename="Terminal" code={`npm install markdown-rag-toolkit
+npx mdrag index ./node_modules/markdown-rag-toolkit/examples/docs
+npx mdrag ask 'How many retries?'`} />
     </section>
 
     <section className="wrap home-section home-guides" aria-labelledby="guides-title">

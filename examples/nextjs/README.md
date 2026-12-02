@@ -2,16 +2,12 @@
 
 A runnable Next.js App Router app with a Markdown corpus, semantic search, and cited answers. It uses `createRagRoute()` on the server and `useRagAsk()` and `useRagSearch()` in the browser.
 
-## Run from the toolkit checkout
+## Run the example
 
-Use Node.js 22 or later. From the root of the toolkit repository, build an npm archive and install it in the example.
+Use Node.js 22 or later. Run these commands from this example directory to install the app and the published toolkit.
 
 ```sh
 npm install
-package_dir=$(mktemp -d)
-npm pack --pack-destination "$package_dir"
-cd examples/nextjs
-npm install --no-save --no-package-lock "$package_dir/markdown-rag-toolkit-0.1.0.tgz"
 cp .env.example .env.local
 ```
 
@@ -24,7 +20,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). Try “How many times does Atlas retry?” in both modes. **Ask** returns a cited answer. **Search passages** returns scored text with source lines. Try “Which cloud region stores backups?” to see how the UI handles insufficient evidence.
 
-If the toolkit version in `package.json` is available on npm, you can install it and the app dependencies with `npm install` from the example directory.
+If you copied this example from an npm install, add `.env.local`, `.mdrag/`, `.next/`, and `node_modules/` to `.gitignore` before committing it.
 
 ## Where to make changes
 

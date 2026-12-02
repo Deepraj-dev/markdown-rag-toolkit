@@ -68,10 +68,10 @@ export async function getAnswerMessage(question: string) {
     </> },
     { id: 'compare', title: 'Compare two chunk sizes', body: <>
       <p>Save each build to a separate index. Keep the expected questions, embedding model, and retrieval count fixed, then compare section recall and inspect any misses.</p>
-      <CodeBlock language="Shell" code={`node --env-file=.env dist/cli.js index examples/docs --index-path .mdrag/wide.json
-node --env-file=.env dist/cli.js index examples/docs --index-path .mdrag/narrow.json --max-passage-chars 200
-node --env-file=.env dist/cli.js evaluate examples/questions.json --index-path .mdrag/wide.json --retrieval-only > baseline.json
-node --env-file=.env dist/cli.js evaluate examples/questions.json --index-path .mdrag/narrow.json --retrieval-only --baseline baseline.json`} />
+      <CodeBlock language="Shell" code={`npx mdrag index ./node_modules/markdown-rag-toolkit/examples/docs --index-path .mdrag/wide.json
+npx mdrag index ./node_modules/markdown-rag-toolkit/examples/docs --index-path .mdrag/narrow.json --max-passage-chars 200
+npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json --index-path .mdrag/wide.json --retrieval-only > baseline.json
+npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json --index-path .mdrag/narrow.json --retrieval-only --baseline baseline.json`} />
     </> },
   ],
 };
@@ -89,7 +89,7 @@ export const troubleshooting = {
       </ol>
     </> },
     { id: 'model-capability', title: 'The provider rejects the model capability', body: <p>Read the <code>suggestedFix</code> in the typed error. Use a model with structured output for cited answers. For tool calls, select a model that supports tools or repeat the request without tool definitions.</p> },
-    { id: 'credentials', title: 'An API key is missing or rejected', body: <p>Check the credential variable for the selected provider and make sure it is available in the Node.js process. In a toolkit checkout, <code>node --env-file=.env dist/cli.js</code> loads the local file. Keep .env out of source control and browser bundles.</p> },
+    { id: 'credentials', title: 'An API key is missing or rejected', body: <p>Check the credential variable for the selected provider and make sure it is available in the Node.js process. If you keep credentials in a local file, <Link href="/docs/cli/#env-file">load it when starting the installed CLI</Link>. Keep <code>.env</code> out of source control and browser bundles.</p> },
   ],
 };
 

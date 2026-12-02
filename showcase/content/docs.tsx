@@ -12,15 +12,18 @@ export const pages = {
     title: 'Quickstart',
     description: 'Build an index from the sample Markdown and ask a question with citations.',
     sections: [
-      { id: 'setup', title: 'Set up the toolkit', body: <>
-        <p>Install Node.js 22 or later. In the toolkit checkout, set <code>OPENAI_API_KEY</code> in a local <code>.env</code> file or export it in your shell.</p>
-        <CodeBlock language="Shell" code={'npm install\nnpm run build'} />
+      { id: 'setup', title: 'Install from npm', body: <>
+        <p>Use Node.js 22 or later. Install <a href="https://www.npmjs.com/package/markdown-rag-toolkit">markdown-rag-toolkit</a> in your project. For a fresh directory, initialize it with <code>npm init -y</code> first.</p>
+        <CodeBlock language="Shell" code={`npm install markdown-rag-toolkit
+npx mdrag --help`} />
+        <p>Set <code>OPENAI_API_KEY</code> in your shell for the default models. See <Link href="/docs/providers/">model providers</Link> for Claude, Gemini, and compatible endpoints, or <Link href="/docs/cli/#env-file">load credentials from an environment file</Link>.</p>
       </> },
       { id: 'first-question', title: 'Index, search, and ask', body: <>
-        <CodeBlock language="Shell" code={`node --env-file=.env dist/cli.js index examples/docs
-node --env-file=.env dist/cli.js search 'How many times are transient jobs retried?'
-node --env-file=.env dist/cli.js ask 'How many times are transient jobs retried?'`} />
-        <p>Search returns ranked passages. Ask adds a generated answer and numbered citations. Each citation identifies the original file, heading, exact quote, and line range.</p>
+        <p>The package includes sample Markdown. Replace the sample directory with <code>./docs</code> when you want to index your own files.</p>
+        <CodeBlock language="Shell" code={`npx mdrag index ./node_modules/markdown-rag-toolkit/examples/docs
+npx mdrag search 'How many times are transient jobs retried?'
+npx mdrag ask 'How many times are transient jobs retried?'`} />
+        <p>Search returns ranked passages. Ask adds a generated answer and numbered citations with the file, heading, exact quote, and line range.</p>
       </> },
       { id: 'where-next', title: 'Continue with your workflow', body: <ul>
         <li><Link href="/docs/conversion/">Convert PDF, Word, HTML, and other files to Markdown</Link></li>
@@ -36,14 +39,14 @@ node --env-file=.env dist/cli.js ask 'How many times are transient jobs retried?
     sections: [
       { id: 'cli', title: 'Convert and index from the terminal', body: <>
         <p>Convert locally with no API key. Use <code>--output</code> to save the Markdown or omit it to preview the result. The command protects existing output files from overwrites.</p>
-        <CodeBlock language="Shell" code={`mdrag convert ./incoming/handbook.pdf --output ./docs/handbook.md
-mdrag convert ./incoming/guide.docx --output ./docs/guide.md
-mdrag convert ./incoming/policies.html
-mdrag index ./docs`} />
-        <p>Set your embedding credentials before indexing. In a checkout, build the package and run the converter with <code>node dist/cli.js convert</code>.</p>
+        <CodeBlock language="Shell" code={`npx mdrag convert ./incoming/handbook.pdf --output ./docs/handbook.md
+npx mdrag convert ./incoming/guide.docx --output ./docs/guide.md
+npx mdrag convert ./incoming/policies.html
+npx mdrag index ./docs`} />
+        <p>Conversion runs locally. Set your embedding credentials before indexing the converted Markdown.</p>
       </> },
       { id: 'formats', title: 'Supported formats', body: <>
-        <div className="table-scroll"><table><thead><tr><th>Input</th><th>Markdown output</th></tr></thead><tbody>
+        <div className="table-scroll" role="region" aria-label="Supported document formats" tabIndex={0}><table><thead><tr><th>Input</th><th>Markdown output</th></tr></thead><tbody>
           <tr><td><code>.pdf</code></td><td>Selectable text grouped by original page number</td></tr>
           <tr><td><code>.docx</code></td><td>Text with headings, lists, and inline formatting</td></tr>
           <tr><td><code>.html</code>, <code>.htm</code></td><td>Content with headings, lists, and links</td></tr>
@@ -71,7 +74,7 @@ for (const warning of warnings) console.warn(warning);`} />
         <CodeBlock code={`import { index, isUnsupportedModelCapability } from 'markdown-rag-toolkit';
 
 const result = await index({
-  docsDir: './examples/docs',
+  docsDir: './node_modules/markdown-rag-toolkit/examples/docs',
   indexPath: './.mdrag/index.json',
   maxPassageChars: 1200,
   batchSize: 32,
@@ -118,7 +121,7 @@ for (const citation of result.citations) {
       </> },
       { id: 'configuration', title: 'Configure providers', body: <>
         <p>Set <code>MDRAG_GENERATION_PROVIDER</code> and <code>MDRAG_GENERATION_MODEL</code> for answers. Use <code>MDRAG_EMBEDDING_PROVIDER</code> and <code>MDRAG_EMBEDDING_MODEL</code> for indexing and search.</p>
-        <div className="table-scroll"><table><thead><tr><th>Provider</th><th>Generation</th><th>Embeddings</th><th>Credential</th></tr></thead><tbody>
+        <div className="table-scroll" role="region" aria-label="Model providers and credentials" tabIndex={0}><table><thead><tr><th>Provider</th><th>Generation</th><th>Embeddings</th><th>Credential</th></tr></thead><tbody>
           <tr><td>OpenAI</td><td>Default</td><td>Default</td><td><code>OPENAI_API_KEY</code></td></tr>
           <tr><td>Anthropic</td><td>Claude</td><td>Separate provider</td><td><code>ANTHROPIC_API_KEY</code></td></tr>
           <tr><td>Google</td><td>Gemini</td><td>Gemini embeddings</td><td><code>GOOGLE_GENERATIVE_AI_API_KEY</code></td></tr>
@@ -205,7 +208,7 @@ const list = defineTool({
 });
 const result = await ask('List upcoming events.', { tools: [list] });`} /> },
       { id: 'approvals', title: 'Approve changes', body: <p>Set <code>requiresApproval: true</code> on a mutating tool. Show the proposal in <code>approveToolCall</code> and resolve the callback with <code>true</code> when the user approves it. Without a callback, the result remains <code>approval_required</code>.</p> },
-      { id: 'calendar', title: 'Try the mock calendar', body: <CodeBlock language="Shell" code="node --env-file=.env examples/calendar-demo.mjs" /> },
+      { id: 'calendar', title: 'Try the mock calendar', body: <CodeBlock language="Shell" code="node --env-file=.env ./node_modules/markdown-rag-toolkit/examples/calendar-demo.mjs" /> },
     ],
   },
   evaluations: {
@@ -213,12 +216,12 @@ const result = await ask('List upcoming events.', { tools: [list] });`} /> },
     description: 'Measure retrieval separately from answer quality and compare runs.',
     sections: [
       { id: 'dataset', title: 'Define expected results', body: <p>A test case supplies a question, expected source sections, and expected facts. Mark an unanswerable question with <code>unanswerable: true</code> and leave its expected lists empty.</p> },
-      { id: 'run', title: 'Run an evaluation', body: <CodeBlock language="Shell" code={`node --env-file=.env dist/cli.js evaluate examples/questions.json --top-k 5
-node --env-file=.env dist/cli.js evaluate examples/questions.json --retrieval-only`} /> },
+      { id: 'run', title: 'Run an evaluation', body: <CodeBlock language="Shell" code={`npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json --top-k 5
+npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json --retrieval-only`} /> },
       { id: 'compare', title: 'Compare a baseline', body: <>
         <p>Keep the question set, top-k, and judge fixed when isolating a change. The report measures section recall, rank, answer fact coverage, citation coverage, and abstention.</p>
-        <CodeBlock language="Shell" code={`node --env-file=.env dist/cli.js evaluate examples/questions.json > baseline.json
-node --env-file=.env dist/cli.js evaluate examples/questions.json --baseline baseline.json`} />
+        <CodeBlock language="Shell" code={`npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json > baseline.json
+npx mdrag evaluate ./node_modules/markdown-rag-toolkit/examples/questions.json --baseline baseline.json`} />
       </> },
     ],
   },
@@ -227,28 +230,51 @@ node --env-file=.env dist/cli.js evaluate examples/questions.json --baseline bas
   troubleshooting,
   api: {
     title: 'TypeScript API',
-    description: 'Find the public functions, their return values, and the types used at the integration boundary.',
+    description: 'Find public API exports and TypeScript types for Node.js, browsers, React, and Next.js.',
     sections: [
       { id: 'exports', title: 'Public functions', body:
-        <div className="table-scroll"><table><thead><tr><th>Function</th><th>Result</th></tr></thead><tbody>
+        <div className="table-scroll" role="region" aria-label="TypeScript API functions" tabIndex={0}><table><thead><tr><th>Function</th><th>Result</th></tr></thead><tbody>
           <tr><td><code>parseMarkdown(markdown)</code></td><td>Markdown sections with heading paths and inclusive line ranges.</td></tr>
           <tr><td><Link href="/docs/conversion/#api"><code>convertToMarkdown(inputPath)</code></Link></td><td>Detected format, generated Markdown, and conversion warnings.</td></tr>
           <tr><td><Link href="/docs/react/#browser-client"><code>createRagClient(options)</code></Link></td><td>Browser client for asking questions and searching a remote index.</td></tr>
+          <tr><td><Link href="/docs/react/#render"><code>resolveCitations(result)</code></Link></td><td>Citations paired with their retrieved source passages.</td></tr>
+          <tr><td><Link href="/docs/recipes/#request-errors"><code>RagClientError</code></Link></td><td>Client error with <code>code</code>, <code>message</code>, and optional HTTP <code>status</code>.</td></tr>
           <tr><td><Link href="/docs/react/#client"><code>useRagAsk()</code> and <code>useRagSearch()</code></Link></td><td>React request state, results, errors, and cancellation.</td></tr>
           <tr><td><Link href="/docs/react/#server"><code>createRagRoute(options)</code></Link></td><td>Next.js POST handler for a server-owned index.</td></tr>
           <tr><td><Link href="/docs/retrieval/"><code>index(options)</code></Link></td><td>Index path, file and passage counts, and embedding metadata.</td></tr>
           <tr><td><Link href="/docs/retrieval/#search"><code>search(query, options)</code></Link></td><td>Ranked passages with similarity scores and source metadata.</td></tr>
           <tr><td><Link href="/docs/answers/"><code>ask(question, options)</code></Link></td><td>Answer status, numbered citations, passages, and optional tool outcomes.</td></tr>
+          <tr><td><Link href="#errors"><code>isUnsupportedModelCapability(result)</code></Link></td><td>Type guard for a typed model capability failure.</td></tr>
           <tr><td><Link href="/docs/tools/"><code>defineTool(definition)</code></Link></td><td>A tool definition with a typed executor and a local input schema.</td></tr>
           <tr><td><Link href="/docs/evaluations/"><code>evaluate(cases, options)</code></Link></td><td>Per-case results and separate retrieval and answer summaries.</td></tr>
         </tbody></table></div> },
-      { id: 'types', title: 'Types for applications', body: <CodeBlock code={`import type {
-  AskResult,
-  Citation,
-  EvaluationReport,
-  SearchResult,
-  ToolApproval,
-} from 'markdown-rag-toolkit';`} /> },
+      { id: 'imports', title: 'Choose an import', body: <>
+        <p>Use the root package and <code>/next</code> on the server. Import <code>/client</code> and <code>/react</code> in browser or React client code.</p>
+        <CodeBlock code={`// Node.js or a Next.js Route Handler
+import { ask, index, search } from 'markdown-rag-toolkit';
+import { createRagRoute } from 'markdown-rag-toolkit/next';
+
+// Browser or React client code
+import { createRagClient, resolveCitations, RagClientError } from 'markdown-rag-toolkit/client';
+import { useRagAsk, useRagSearch } from 'markdown-rag-toolkit/react';`} />
+      </> },
+      { id: 'types', title: 'Public TypeScript types', body: <>
+        <CodeBlock filename="Node.js types" code={`import type {
+  MarkdownSection, ConversionResult, DocumentFormat, IndexedPassage,
+  IndexOptions, IndexSummary, MarkdownIndex, SearchOptions, SearchResult,
+  AnswerPassage, AskOptions, AskResult, Citation, ModelCapability,
+  UnsupportedModelCapability, ModelProvider, ModelSelection, ToolApproval,
+  ToolDefinition, ToolExecutionContext, ToolProposal, ToolResult,
+  EvaluateOptions, EvaluationAnswer, EvaluationCase, EvaluationCaseReport,
+  EvaluationReport, EvaluationRetrieval, EvaluationSource, FactJudgment,
+} from 'markdown-rag-toolkit';`} />
+        <CodeBlock filename="Browser client types" code={`import type {
+  RagClient, RagClientOptions, RagRequestOptions, RagAnswer, RagSearchResult,
+  RagClientErrorCode, AnswerPassage, Citation, SearchResult, UnsupportedModelCapability,
+} from 'markdown-rag-toolkit/client';`} />
+        <CodeBlock filename="React and Next.js types" code={`import type { RagRequestState } from 'markdown-rag-toolkit/react';
+import type { RagRouteOptions } from 'markdown-rag-toolkit/next';`} />
+      </> },
       { id: 'errors', title: 'Handle model capability errors', body: <p>Use <code>isUnsupportedModelCapability(result)</code> to narrow typed capability failures. Authentication, networking, and other runtime errors can reject the call and should be handled at the application boundary.</p> },
     ],
   },
@@ -256,11 +282,20 @@ node --env-file=.env dist/cli.js evaluate examples/questions.json --baseline bas
     title: 'CLI reference',
     description: 'Convert documents and run indexing, search, answers, and evaluation from a terminal.',
     sections: [
-      { id: 'commands', title: 'Commands', body: <CodeBlock language="Shell" code={`mdrag convert ./handbook.pdf --output ./docs/handbook.md
-mdrag index ./docs --index-path .mdrag/index.json
-mdrag search 'How many retries?' --top-k 3
-mdrag ask 'How many retries?' --top-k 3
-mdrag evaluate examples/questions.json --retrieval-only`} /> },
+      { id: 'install', title: 'Install the CLI', body: <>
+        <p>Install in a project to keep the CLI version tied to that project. Use a global install if you want <code>mdrag</code> available in any directory.</p>
+        <CodeBlock language="Shell" code={`npm install markdown-rag-toolkit
+npx mdrag --help
+
+# Optional global installation
+npm install -g markdown-rag-toolkit
+mdrag --help`} />
+      </> },
+      { id: 'commands', title: 'Commands', body: <CodeBlock language="Shell" code={`npx mdrag convert ./handbook.pdf --output ./docs/handbook.md
+npx mdrag index ./docs --index-path .mdrag/index.json
+npx mdrag search 'How many retries?' --top-k 3
+npx mdrag ask 'How many retries?' --top-k 3
+npx mdrag evaluate ./questions.json --retrieval-only`} /> },
       { id: 'flags', title: 'Useful options', body: <ul>
         <li><code>--output</code> writes converted Markdown to a new file. <Link href="/docs/conversion/">See supported formats</Link>.</li>
         <li><code>--index-path</code> selects the saved index.</li>
@@ -270,7 +305,10 @@ mdrag evaluate examples/questions.json --retrieval-only`} /> },
         <li><code>--baseline</code> compares an evaluation with a previous report.</li>
         <li><code>--help</code> lists command options. <code>--debug</code> shows a stack trace on failure.</li>
       </ul> },
-      { id: 'checkout', title: 'Run from a checkout', body: <p>Build with <code>npm run build</code>, then replace <code>mdrag</code> in the examples with <code>node --env-file=.env dist/cli.js</code>.</p> },
+      { id: 'env-file', title: 'Load credentials from an environment file', body: <>
+        <p>The CLI reads environment variables from your shell. To load a local <code>.env</code> file, pass it to Node.js when starting the installed CLI. Keep this file out of source control.</p>
+        <CodeBlock language="Shell" code={`node --env-file=.env ./node_modules/markdown-rag-toolkit/dist/cli.js ask 'How many retries?'`} />
+      </> },
     ],
   },
 } satisfies Record<string, DocPage>;
