@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/jetbrains-mono';
 import './global.css';
+import { CursorTrail } from '../components/cursor-trail';
 import { SiteHeader, SiteFooter } from '../components/site-frame';
 import { themeInitScript } from '../components/theme';
 
@@ -19,5 +20,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <SiteHeader />
     {children}
     <SiteFooter />
+    <CursorTrail />
   </body></html>;
 }

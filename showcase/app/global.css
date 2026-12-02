@@ -69,6 +69,22 @@ code, pre { font-family: var(--code-font); }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 section[id], div[id] { scroll-margin-top: 24px; }
 
+
+.cursor-trail { display: none; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cursor-trail { display: block; position: fixed; inset: 0; z-index: 22; pointer-events: none; overflow: clip; }
+  .cursor-trail span {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 1.45rem;
+    height: 1.45rem;
+    translate: -50% -50%;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+}
+
 .site-header { border-bottom: 1px solid var(--border); }
 :root[data-theme="light"] .site-header { background: var(--chrome); }
 .header-inner { min-height: 68px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 20px; }
